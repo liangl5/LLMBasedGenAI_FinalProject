@@ -18,6 +18,8 @@ EDIT_NOW = ("\n\n[progress] You have used {pct}% of your budget share without ch
             " edit all tools work again, so you can run the most relevant tests.")
 EDIT_LOCKED = (REFUSED + ": edit checkpoint. Until you edit a source file you may only call edit_file, finish, or"
                " read_file on {files}.")
+NOOP_EDIT = (REFUSED + ": edit checkpoint. old_text and new_text are identical, so this edit changes nothing and does not"
+             " count as a source edit. Change the code.")
 VERDICT_NOW = ("\n\n[verdict] You have used {pct}% of your budget share. From now on the framework allows only"
                " finish and run_command for test runs (runtests.py, pytest) or for running a script that already"
                " exists under the scratch directory; reading, searching and writing files are disabled. If you have not"
@@ -197,7 +199,13 @@ def run_agent(ctx: Context, role: str, system: str, task: str, use_compaction: b
                 result.passed = c.args.get("passed") is True
                 ctx.trace.emit("finish", role, summary=truncate(result.summary, 2000), passed=result.passed)
                 return result
-            if nudged and not result.edited and _locked_out(c.name, c.args, readable):
+            # Only the edit checkpoint treats an identical old_text/new_text as no edit (Coders used it to lift the lock);
+            # other systems keep the pilot behavior.
+            noop = edit_by is not None and c.name == "edit_file" and c.args.get("old_text") == c.args.get("new_text")
+            if nudged and not result.edited and noop:
+                output = NOOP_EDIT
+                ctx.trace.emit("edit_lock_refused", role, tool=c.name, args=truncate(str(c.args), 300), noop=True)
+            elif nudged and not result.edited and _locked_out(c.name, c.args, readable):
                 output = EDIT_LOCKED.format(files=shown)
                 ctx.trace.emit("edit_lock_refused", role, tool=c.name, args=truncate(str(c.args), 300))
             elif verdict_due and not (c.name == "run_command" and is_evidence(c.args.get("command", ""))):
@@ -208,7 +216,7 @@ def run_agent(ctx: Context, role: str, system: str, task: str, use_compaction: b
                 if output.startswith(REFUSED):
                     ctx.trace.emit("tool_refused", role, tool=c.name, path=truncate(str(c.args.get("path")), 300))
             ok = not output.startswith("ERROR")
-            if c.name == "edit_file" and ok and not is_scratch(c.args.get("path", "")):
+            if c.name == "edit_file" and ok and not noop and not is_scratch(c.args.get("path", "")):
                 result.edited.append(c.args.get("path"))
             if c.name == "read_file" and ok:
                 result.reads.append(c.args.get("path"))

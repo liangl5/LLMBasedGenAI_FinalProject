@@ -125,6 +125,22 @@ def test_after_the_checkpoint_only_editing_and_known_reads_work_until_the_first_
     assert result["stop"] == "finished" and "+    return a + b" in result["patch"]
 
 
+class NoopCoder(LockedCoder):
+    """After the checkpoint the Coder first 'edits' without changing anything, then tries to search, then edits."""
+
+    AFTER = [call("edit_file", path="calc.py", old_text="return a - b", new_text="return a - b"),
+             call("search", pattern="add"), FIX, call("run_command", command=TEST)]
+
+
+def test_a_no_op_edit_does_not_lift_the_edit_lock(tmp_path):
+    result, trace = run(tmp_path, "improved", NoopCoder(), budget=60_000)
+    events = [e for e in trace.events if e["role"] == "coder"]
+    nudge = next(i for i, e in enumerate(events) if e["kind"] == "edit_nudge")
+    refused = [(e["tool"], e.get("noop", False)) for e in events[nudge:] if e["kind"] == "edit_lock_refused"]
+    assert refused == [("edit_file", True), ("search", False)]
+    assert result["stop"] == "finished" and "+    return a + b" in result["patch"]
+
+
 def test_anchored_files_stay_readable_under_the_lock():
     from mabench.agent import _locked_out
     readable = {"django/db/models/expressions.py"}

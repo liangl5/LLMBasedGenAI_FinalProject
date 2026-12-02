@@ -110,6 +110,7 @@ def main():
     p.add_argument("--systems", nargs="+", default=["single", "baseline", "improved"], choices=sorted(SYSTEMS))
     p.add_argument("--budgets", nargs="+", type=int, required=True)
     p.add_argument("--per-category", type=int, help="limit issues per category")
+    p.add_argument("--category", choices=["single", "multi"], help="run only single-file or only multi-file issues")
     p.add_argument("--shard", help="K/N: run only the K-th of N disjoint parts of the issues, e.g. 2/3")
     p.add_argument("--exp", required=True, help="output directory, e.g. results/pilot")
     p.add_argument("--model", default="unset")
@@ -124,6 +125,8 @@ def main():
     a = p.parse_args()
 
     items = select(json.loads(Path(a.manifest).read_text())[a.split], a.per_category)
+    if a.category:
+        items = [i for i in items if i["category"] == a.category]
     if a.shard:
         try:
             items = shard(items, *parse_shard(a.shard))

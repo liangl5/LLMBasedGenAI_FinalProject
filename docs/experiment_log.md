@@ -380,3 +380,29 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
   skipped.
 - Rule set before pilot7 (`improved`, dev, 400k): keep if forced Tester turns fall clearly (below about 30%) and
   resolved is not below pilot6 (8/14); otherwise revert to the pilot6 version. Then freeze either way.
+
+## 2026-12-02 pilot7 results: verdict lock (dev, 400k), and no-op edits under the edit lock
+- Code `cd7c5df`, prompt version improved `58492d3e`; 14 runs, 0 errors, $8.16. Results copied to `results/pilot7`
+  (sha256 checked).
+- Resolved 8/14 (single 7/7, multi 1/7: 13512 instead of 13121). Same total as pilot6 and handoff.
+- B (verdict lock), pilot6 → pilot7: forced Tester turns 8/13 (62%) → 5/13 (38%); Tester passed in 3 → 6 runs, all 6
+  correct (tester_false_pass 0); correct patches not accepted (tester_false_fail) 5 → 2 runs. The lock fired 10 times
+  and refused 6 calls. The pre-set target (forced below about 30%) was narrowly missed; resolved did not fall. We keep
+  the verdict lock because its purpose, a verdict instead of a forced handoff, clearly improved with no false passes;
+  this is a judgment against a missed threshold and is reported as such.
+- New finding (A, edit lock): Coders satisfy the lock with no-op edits (`old_text` identical to `new_text`), which the
+  framework counted as a source edit and which lifted the lock. No-op edits: 0 of 46 Coder edits in pilots 3–5
+  before a checkpoint; after the checkpoint 7/23 (pilot6) and 7/27 (pilot7). In pilot7, 4 multi-file runs ended with
+  an empty patch partly because of this (11885, 13121, 15563, 16315).
+- Correction to the pilot6 entry: "the Coder made a source edit in 7/7 multi-file runs" counted no-op edits; by the
+  final patch, 6/7 multi-file runs changed source (pilot5: 2/7).
+
+## 2026-12-02 No-op edits no longer lift the edit lock (pilot8 planned)
+- Bug fix to the edit lock, not a new mechanism: under the edit checkpoint, an `edit_file` call whose `old_text`
+  equals `new_text` is refused with a message that it changes nothing, does not count as a source edit, and does not
+  lift the lock (`edit_lock_refused` with `noop=true`). Systems without the checkpoint are unchanged.
+- `mabench.run --category single|multi` runs one category only.
+- Prompt versions: improved `ce67a8c8`, improved-no-B `e7dcc7a6`; others unchanged. Tests: 112 passed, 1 skipped.
+- pilot8 = `improved`, dev, multi-file issues only (7 runs, 400k): the lock fires almost only there and single-file
+  issues are 7/7. Compared with pilot6 and pilot7 on the same 7 issues: final patches that change source, no-op edits
+  (should be refused, none counted), resolved. Then freeze.

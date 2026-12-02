@@ -7,7 +7,7 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from .agent import EDIT_LOCKED, EDIT_NOW, VERDICT_LOCKED, VERDICT_NOW, WRAP_UP, Context, run_agent
+from .agent import EDIT_LOCKED, EDIT_NOW, NOOP_EDIT, VERDICT_LOCKED, VERDICT_NOW, WRAP_UP, Context, run_agent
 from .budget import BudgetExceeded
 from .provenance import provenance
 from .sandbox import SCRATCH, repo_path
@@ -101,7 +101,8 @@ def prompts_for(cfg) -> dict:
         out.update(escalate_tester=ESCALATE_TESTER, rediagnose=REDIAGNOSE, no_patch=NO_PATCH, verdict_now=VERDICT_NOW,
                    verdict_locked=VERDICT_LOCKED, verdict_lock_share=repr(cfg.verdict_lock_share))
     if f.edit_checkpoint:
-        out.update(edit_now=EDIT_NOW, edit_locked=EDIT_LOCKED, edit_checkpoint_share=repr(cfg.edit_checkpoint_share))
+        out.update(edit_now=EDIT_NOW, edit_locked=EDIT_LOCKED, noop_edit=NOOP_EDIT,
+                   edit_checkpoint_share=repr(cfg.edit_checkpoint_share))
     if f.role_budget:
         out.update(wrap_up=WRAP_UP, shares=repr(cfg.role_shares))
     return out
