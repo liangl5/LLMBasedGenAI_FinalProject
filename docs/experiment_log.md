@@ -342,3 +342,41 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
 - Tool schemas are unchanged (same list for every system). Prompt versions: improved `5116331a`, improved-no-B
   `9d53edf5`; single, baseline, handoff, improved-no-A unchanged. Tests: 109 passed, 1 skipped.
 - Next: pilot6 = `improved` on dev at 400k (14 runs), compared with pilot5 and pilot3 (handoff).
+
+## 2026-12-02 pilot6 results: improved with the edit lock (dev, 400k)
+- Code: the edit-lock commit after `11673ac` (prompt version improved `5116331a`); 14 runs, 0 errors, $8.38. Results
+  copied to `results/pilot6` (sha256 of the tarball checked on both sides).
+- Resolved 8/14: single 7/7, multi 1/7. pilot5 (same design without the lock) 6/14 (6/7, 0/7); handoff (pilot3)
+  8/14 (7/7, 1/7). 13121 (multi) is resolved for the first time by any system; 13512, which handoff resolved, is not.
+- Mechanism: the Coder made a source edit in 7/7 multi-file runs (pilot5: 2/7, handoff: 1/7). Failure labels of the 6
+  unresolved runs moved from "no edit" to "edit not good enough": incomplete_fix 3, wrong_fix 1, wrong_location 1,
+  no_source_edit 1 (15563: edited, final patch did not change source).
+- The lock itself refused only 2 calls (13344); 22 checkpoints fired. The new checkpoint message states the lock, so
+  most Coders edited without hitting it. The message-only checkpoint in pilot5 did not have this effect, so the
+  difference is the lock and its message together; we cannot separate the two with these runs.
+- Tester: in 5 of the 8 resolved runs the Tester did not accept the patch (tester_false_fail 0.36); this costs extra
+  rounds but did not change outcomes. No false passes.
+- Caveat: 14 issues, one run each; the gain over pilot5 is 2 issues and the result equals handoff. Dev shows the
+  mechanism works (edits happen); whether it improves resolve rate is for the test split.
+- Decision (rule set before pilot6: multi-file edits ≥ 5/7 and more resolved → keep): keep the edit lock and freeze
+  `improved` as is. No further design changes.
+
+## 2026-12-02 B diagnosed again and the verdict lock added (pilot7 planned)
+- The earlier reading that the Tester is "too strict" was wrong. Per Tester turn, most non-passing verdicts on
+  correct patches were forced handoffs: the Tester used its share without calling `finish`, mostly while debugging
+  reproduction scripts that failed on Django setup (settings module, PYTHONPATH). Forced Tester turns: handoff
+  (pilot3) 4/21 = 19%, improved-no-B (pilot5) 7/20, improved (pilot5) 5/12, improved (pilot4) 11/16, improved (pilot6)
+  8/13 = 62%. B's acceptance and escalation act only on verdicts, so with most turns forced B had nothing to act on.
+- "Relevant existing tests exit 0" is not a reliable oracle: offline on pilots 3–6 it also holds for wrong patches
+  (e.g. 13344, 13512, 11885), because the existing tests do not cover the bug. So loosening or tightening acceptance
+  alone cannot fix B.
+- Change (B, `escalate` flag, Tester only): verdict lock. After 60% of a Tester turn's allowance
+  (`verdict_lock_share`), the framework allows only `finish` and `run_command` for evidence (test runners, or Python
+  running a test file or an existing script under scratch); reads, searches, writes and other commands are refused
+  (`verdict_nudge`, `verdict_lock_refused`; diagnosis gains `verdict_nudges`, `verdict_refusals`).
+- Fix: the evidence check moved to `tools.is_evidence` and now requires a command that runs something; `mkdir`/`cat`
+  of a scratch or test file no longer count (they did before). `python -m django test` counts.
+- Prompt versions: improved `58492d3e`, improved-no-A `c3825fdc` (has B); others unchanged. Tests: 111 passed, 1
+  skipped.
+- Rule set before pilot7 (`improved`, dev, 400k): keep if forced Tester turns fall clearly (below about 30%) and
+  resolved is not below pilot6 (8/14); otherwise revert to the pilot6 version. Then freeze either way.

@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 
 from .sandbox import repo_path
-from .tools import REFUSED, TOOL_SCHEMAS, execute_tool, is_scratch, truncate
+from .tools import REFUSED, TOOL_SCHEMAS, execute_tool, is_evidence, is_scratch, truncate
 
 KEEP_RECENT_MESSAGES = 8
 NUDGE = "Continue by calling a tool. Call finish when your turn is done."
@@ -18,6 +18,13 @@ EDIT_NOW = ("\n\n[progress] You have used {pct}% of your budget share without ch
             " edit all tools work again, so you can run the most relevant tests.")
 EDIT_LOCKED = (REFUSED + ": edit checkpoint. Until you edit a source file you may only call edit_file, finish, or"
                " read_file on {files}.")
+VERDICT_NOW = ("\n\n[verdict] You have used {pct}% of your budget share. From now on the framework allows only"
+               " finish and run_command for test runs (runtests.py, pytest) or for running a script that already"
+               " exists under the scratch directory; reading, searching and writing files are disabled. If you have not"
+               " run the most relevant existing tests, run them now. Then call finish with passed set, and if the fix is"
+               " not right, state the concrete problem for the Coder (file, function, failing output).")
+VERDICT_LOCKED = (REFUSED + ": verdict checkpoint. Only finish and test or script runs are allowed now; call finish"
+                  " with your verdict.")
 FORCED = ("[Forced handoff: the {role} used its budget share without calling finish.]\n"
           "Last notes: {notes}\nFiles read: {reads}\nCommands run: {commands}")
 
@@ -138,16 +145,20 @@ def _forced_summary(role, result, last_text) -> str:
 
 
 def run_agent(ctx: Context, role: str, system: str, task: str, use_compaction: bool = False,
-              turn_limit: int | None = None, edit_by: int | None = None, edit_files=()) -> AgentResult:
+              turn_limit: int | None = None, edit_by: int | None = None, edit_files=(),
+              verdict_by: int | None = None) -> AgentResult:
     """`turn_limit` (handoff improvement only): tokens this turn may use. When reached, the agent is asked once to
     finish; if its next reply still does not finish, the framework ends the turn with a summary of what it did.
 
     `edit_by` (edit checkpoint only): after this many tokens without a source edit the agent is told to edit now, and
     until its first source edit the framework refuses search, run_command and reads of files outside `edit_files`
-    (the anchored files) and the files it already read in this turn."""
+    (the anchored files) and the files it already read in this turn.
+
+    `verdict_by` (B, Tester only): after this many tokens the agent is told to give its verdict, and from then on the
+    framework allows only finish and test or script runs, so the turn ends with a verdict instead of a forced handoff."""
     messages = [{"role": "system", "content": system}, {"role": "user", "content": task}]
     result = AgentResult()
-    start, warned, last_text, nudged = ctx.ledger.used, False, "", False
+    start, warned, last_text, nudged, verdict_due = ctx.ledger.used, False, "", False, False
     while True:
         spent = ctx.ledger.used - start
         if edit_by is not None and not nudged and not result.edited and spent >= edit_by:
@@ -158,6 +169,11 @@ def run_agent(ctx: Context, role: str, system: str, task: str, use_compaction: b
             ctx.trace.emit("edit_nudge", role, used=spent, at=edit_by, readable=sorted(readable))
             messages[-1] = {**messages[-1], "content": (messages[-1].get("content") or "")
                             + EDIT_NOW.format(pct=pct, files=shown)}
+        if verdict_by is not None and not verdict_due and spent >= verdict_by:
+            verdict_due = True
+            pct = round(100 * spent / turn_limit) if turn_limit else round(100 * spent / max(verdict_by, 1))
+            ctx.trace.emit("verdict_nudge", role, used=spent, at=verdict_by)
+            messages[-1] = {**messages[-1], "content": (messages[-1].get("content") or "") + VERDICT_NOW.format(pct=pct)}
         if turn_limit is not None and ctx.ledger.used - start >= turn_limit:
             if warned:
                 result.summary, result.forced = _forced_summary(role, result, last_text), True
@@ -184,6 +200,9 @@ def run_agent(ctx: Context, role: str, system: str, task: str, use_compaction: b
             if nudged and not result.edited and _locked_out(c.name, c.args, readable):
                 output = EDIT_LOCKED.format(files=shown)
                 ctx.trace.emit("edit_lock_refused", role, tool=c.name, args=truncate(str(c.args), 300))
+            elif verdict_due and not (c.name == "run_command" and is_evidence(c.args.get("command", ""))):
+                output = VERDICT_LOCKED
+                ctx.trace.emit("verdict_lock_refused", role, tool=c.name, args=truncate(str(c.args), 300))
             else:
                 output = execute_tool(ctx.sandbox, c.name, c.args, role)
                 if output.startswith(REFUSED):

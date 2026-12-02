@@ -62,6 +62,7 @@ class RunConfig:
     escalate_after: int = 2         # B: failed rounds before the Architect re-diagnoses
     max_rediagnoses: int = 1        # B: re-diagnoses allowed before the team stops
     case_file_chars: int = 6000     # A: cap on the rendered case file
+    verdict_lock_share: float = 0.6     # B: share of a Tester turn's allowance after which only test runs and finish work
     edit_checkpoint_share: float = 0.4  # A: share of a Coder turn's allowance after which it is told to edit
     max_anchors: int = 3            # A+: code locations copied into the case file
     anchor_lines: int = 60          # A+: longest excerpt per location

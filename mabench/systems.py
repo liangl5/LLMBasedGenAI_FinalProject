@@ -7,11 +7,11 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from .agent import EDIT_LOCKED, EDIT_NOW, WRAP_UP, Context, run_agent
+from .agent import EDIT_LOCKED, EDIT_NOW, VERDICT_LOCKED, VERDICT_NOW, WRAP_UP, Context, run_agent
 from .budget import BudgetExceeded
 from .provenance import provenance
 from .sandbox import SCRATCH, repo_path
-from .tools import is_scratch, truncate
+from .tools import is_evidence, is_scratch, truncate
 
 _PATCH_FILE = re.compile(r"^diff --git a/(\S+) b/", re.M)
 HANDOFF_KEYS = ("root_cause", "relevant_files", "tests_run", "observed_failures")
@@ -98,7 +98,8 @@ def prompts_for(cfg) -> dict:
         out.update(case_anchors=CASE_ANCHORS, anchors_all=ANCHORS_ALL, excerpts=EXCERPTS_HEADER,
                    anchor_limits=repr((cfg.max_anchors, cfg.anchor_lines, cfg.anchor_chars)))
     if f.escalate:
-        out.update(escalate_tester=ESCALATE_TESTER, rediagnose=REDIAGNOSE, no_patch=NO_PATCH)
+        out.update(escalate_tester=ESCALATE_TESTER, rediagnose=REDIAGNOSE, no_patch=NO_PATCH, verdict_now=VERDICT_NOW,
+                   verdict_locked=VERDICT_LOCKED, verdict_lock_share=repr(cfg.verdict_lock_share))
     if f.edit_checkpoint:
         out.update(edit_now=EDIT_NOW, edit_locked=EDIT_LOCKED, edit_checkpoint_share=repr(cfg.edit_checkpoint_share))
     if f.role_budget:
@@ -324,14 +325,6 @@ def patch_digest(patch: str) -> str:
 
 # ---- Improvement B: verified pass ---------------------------------------------------------------
 
-TEST_RUN = re.compile(r"runtests\.py|pytest|-m unittest|\btest_\w+\.py")
-
-
-def is_evidence(command: str) -> bool:
-    """A command whose exit code says whether the fix works: a test run or a reproduction script in scratch."""
-    return SCRATCH in command or bool(TEST_RUN.search(command))
-
-
 def verified_pass(command_results: list) -> bool:
     """passed=true counts only if the Tester's last test run or reproduction-script run exited 0.
 
@@ -397,11 +390,14 @@ def _team_graph(ctx):
         if flags.role_budget:
             limit = turn_allowance(cfg, role, ctx.ledger.remaining)
             ctx.trace.emit("role_share", role, allowance=limit, remaining=ctx.ledger.remaining)
+        verdict_by = None
         if flags.edit_checkpoint and role == "coder":
             edit_by = int((limit or ctx.ledger.remaining) * cfg.edit_checkpoint_share)
+        if flags.escalate and role == "tester":
+            verdict_by = int((limit or ctx.ledger.remaining) * cfg.verdict_lock_share)
         anchored = [a["file"] for a in (state.get("case") or {}).get("anchors", [])] if edit_by is not None else []
         r = run_agent(ctx, role, system + suffix, task(state, extra), turn_limit=limit, edit_by=edit_by,
-                      edit_files=anchored)
+                      edit_files=anchored, verdict_by=verdict_by)
         if before is not None and ctx.sandbox.diff() != before:  # source changed through run_command
             ctx.trace.emit("role_violation", role, via="run_command")
         handoff = json.dumps(parse_handoff(r.summary)) if flags.structured_handoff else r.summary

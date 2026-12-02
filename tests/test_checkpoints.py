@@ -134,6 +134,52 @@ def test_anchored_files_stay_readable_under_the_lock():
     assert not _locked_out("edit_file", {"path": "anything.py"}, readable)
 
 
+# ---- B: verdict lock -----------------------------------------------------------------------------
+
+class DebuggingTester(FakeLLM):
+    """The Tester keeps rewriting a reproduction script until the verdict checkpoint, then tries to keep going."""
+
+    AFTER = [call("read_file", path="calc.py"), REPRO, call("run_command", command="cat calc.py"),
+             call("run_command", command=TEST), finish("tests pass", True)]
+
+    def __init__(self):
+        super().__init__([])
+        self.after, self.told = list(self.AFTER), False
+
+    def complete(self, messages, tools, max_output_tokens, temperature):
+        system = messages[0]["content"]
+        if "You are the Architect" in system:
+            step = finish(HANDOFF)
+        elif "You are the Coder" in system:
+            edited = any(m["role"] == "tool" and m["name"] == "edit_file" for m in messages)
+            step = finish("fixed") if edited else FIX
+        else:
+            self.told = self.told or any("[verdict]" in (m.get("content") or "") for m in messages)
+            step = (self.after.pop(0) if self.after else finish("done", True)) if self.told else REPRO
+        self.script, calls = [step], self.calls
+        self.calls = 0
+        out = super().complete(messages, tools, max_output_tokens, temperature)
+        self.calls = calls + 1
+        return out
+
+
+def test_after_the_verdict_checkpoint_only_test_runs_and_finish_work(tmp_path):
+    result, trace = run(tmp_path, "improved", DebuggingTester(), budget=60_000)
+    events = [e for e in trace.events if e["role"] == "tester"]
+    assert [e["kind"] for e in events].count("verdict_nudge") == 1
+    after = events[next(i for i, e in enumerate(events) if e["kind"] == "verdict_nudge"):]
+    assert [e["tool"] for e in after if e["kind"] == "verdict_lock_refused"] == ["read_file", "edit_file", "run_command"]
+    assert [(e["tool"], e["ok"]) for e in after if e["kind"] == "tool"][-1] == ("run_command", True)
+    assert "forced_handoff" not in [e["kind"] for e in events]
+    assert result["stop"] == "finished" and "+    return a + b" in result["patch"]
+
+
+def test_systems_without_b_have_no_verdict_checkpoint(tmp_path):
+    for system in ("handoff", "improved-no-B"):
+        _, trace = run(tmp_path / system, system, DebuggingTester(), budget=30_000)
+        assert "verdict_nudge" not in kinds(trace)
+
+
 # ---- B: evidence and empty patches --------------------------------------------------------------
 
 def test_evidence_is_a_test_run_or_a_scratch_script():
@@ -141,6 +187,12 @@ def test_evidence_is_a_test_run_or_a_scratch_script():
     assert verified_pass([{**ok, "command": "./tests/runtests.py --settings=test_sqlite forms_tests"}])
     assert verified_pass([{**ok, "command": f"python {SCRATCH}/repro.py"}])
     assert not verified_pass([{**ok, "command": "git diff"}, {**ok, "command": "cat x.py"}])
+    assert verified_pass([{**ok, "command": f'PYTHONPATH=. "/v/bin/python3" {SCRATCH}/repro.py'}])
+    assert verified_pass([{**ok, "command": '"/v/bin/python" test_calc.py'}])
+    # only mentioning a scratch or test file is not evidence (pilot6 counted these)
+    for cmd in (f"mkdir -p {SCRATCH}", f"cat {SCRATCH}/test_x.py", "cat tests/test_x.py",
+                f"python3 -c \"import os; os.makedirs('{SCRATCH}')\""):
+        assert not verified_pass([{**ok, "command": cmd}]), cmd
     assert not verified_pass([{**ok, "command": "python -m pytest a"}, {**bad, "command": f"python {SCRATCH}/r.py"}])
     assert not verified_pass([])
 

@@ -1,4 +1,6 @@
 """The one toolset every agent in every system receives."""
+import re
+
 from .sandbox import SCRATCH, repo_path
 
 MAX_TOOL_OUTPUT = 6000
@@ -64,6 +66,17 @@ def _run(sandbox, command):
 
 _HANDLERS = {"read_file": _read, "search": lambda s, pattern, path=".": s.search(pattern, path) or "no matches",
              "edit_file": _edit, "run_command": _run}
+
+
+# A command whose exit code says whether the fix works: a test runner, or Python running a test file or a script in
+# scratch. Commands that only mention such files (mkdir, cat, git diff) are not evidence.
+TEST_RUNNER = re.compile(r"runtests\.py|pytest|-m unittest|-m django test|manage\.py test")
+PY_SCRIPT = re.compile(r"python[\d.]*\"?\s+(?:-\S+\s+)*(?:\S*/)?(?:" + re.escape(SCRATCH) + r"/\S+|test_\w*)\.py\b")
+
+
+def is_evidence(command: str) -> bool:
+    command = str(command)
+    return bool(TEST_RUNNER.search(command) or PY_SCRIPT.search(command))
 
 
 def is_scratch(path) -> bool:
