@@ -83,12 +83,20 @@ def test_baseline_has_no_case_file(tmp_path):
 
 # ---- B: verified pass and escalation ------------------------------------------------------------
 
-def test_pass_without_reproduction_script_is_rejected(tmp_path):
-    steps = [finish(HANDOFF), FIX, finish("done"), call("run_command", command=TEST), finish("ok", True),
+def test_pass_without_any_test_evidence_is_rejected(tmp_path):
+    steps = [finish(HANDOFF), FIX, finish("done"), call("run_command", command="cat calc.py"), finish("ok", True),
              finish("nothing to change"), REPRO, RUN_REPRO, finish("verified", True)]
     result, trace, _ = execute(tmp_path, "improved-no-A", steps)
     assert any(e["kind"] == "passed_rejected" for e in trace.events)
     assert result["stop"] == "finished" and result["fix_loops"] == 1
+
+
+def test_pass_backed_by_a_passing_test_run_is_accepted(tmp_path):
+    # pilot4 rejected correct patches like this one because no reproduction script had been run.
+    steps = [finish(HANDOFF), FIX, finish("done"), call("run_command", command=TEST), finish("ok", True)]
+    result, trace, _ = execute(tmp_path, "improved-no-A", steps)
+    assert not any(e["kind"] == "passed_rejected" for e in trace.events)
+    assert result["stop"] == "finished" and result["fix_loops"] == 0
 
 
 def test_escalation_sends_team_back_to_architect(tmp_path):

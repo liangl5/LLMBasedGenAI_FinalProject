@@ -1,0 +1,121 @@
+"""Pre-freeze changes from pilot4: step limit scaled with budget, Coder edit checkpoint, evidence-based acceptance,
+and no Tester turn on an empty patch."""
+import json
+
+from mabench.agent import EDIT_NOW
+from mabench.budget import Ledger
+from mabench.config import RunConfig
+from mabench.llm import FakeLLM, LLMResponse, ToolCall, call
+from mabench.provenance import prompt_version
+from mabench.sample import FIX, HANDOFF, ISSUE, REPRO, RUN_REPRO, TEST, make_repo
+from mabench.sandbox import SCRATCH, LocalSandbox
+from mabench.systems import NO_PATCH, run_system, verified_pass
+from mabench.trace import Trace
+
+EDIT_MARK = EDIT_NOW.split("]")[0]  # "[progress"
+
+
+def finish(summary="done", passed=None):
+    args = {"summary": summary} if passed is None else {"summary": summary, "passed": passed}
+    return LLMResponse(tool_calls=[ToolCall("finish", args)])
+
+
+def run(tmp_path, system, llm, budget=200_000):
+    cfg, trace = RunConfig(system, budget, "scripted"), Trace()
+    box = LocalSandbox(make_repo(tmp_path / "repo"))
+    return run_system(cfg, ISSUE, llm, box, trace, Ledger(budget, cfg.max_steps)), trace
+
+
+def kinds(trace):
+    return [e["kind"] for e in trace.events]
+
+
+# ---- step limit ---------------------------------------------------------------------------------
+
+def test_step_limit_scales_with_budget_and_keeps_400k_runs_unchanged():
+    assert RunConfig("single", 400_000, "m").max_steps == 80
+    assert RunConfig("baseline", 800_000, "m").max_steps == 160
+    assert RunConfig("improved", 20_000, "m").max_steps == 80
+    assert RunConfig("single", 800_000, "m", max_steps=50).max_steps == 50
+
+
+# ---- edit checkpoint ----------------------------------------------------------------------------
+
+class ReadingCoder(FakeLLM):
+    """Architect hands off; the Coder keeps reading until it is told to edit, then edits; the Tester runs tests."""
+
+    def __init__(self):
+        super().__init__([])
+        self.nudged_at = None
+
+    def complete(self, messages, tools, max_output_tokens, temperature):
+        system, last = messages[0]["content"], messages[-1].get("content") or ""
+        if "You are the Architect" in system:
+            step = finish(HANDOFF)
+        elif "You are the Coder" in system:
+            edited = any(m["role"] == "tool" and m["name"] == "edit_file" for m in messages)
+            told = any(EDIT_MARK in (m.get("content") or "") for m in messages)
+            if told and self.nudged_at is None:
+                self.nudged_at = self.calls
+            step = finish("fixed") if edited else (FIX if told else call("read_file", path="calc.py"))
+        else:
+            ran = any(m["role"] == "tool" for m in messages[2:])
+            step = finish("ok", True) if ran else call("run_command", command=TEST)
+        self.script, calls = [step], self.calls
+        self.calls = 0
+        out = super().complete(messages, tools, max_output_tokens, temperature)
+        self.calls = calls + 1
+        return out
+
+
+def test_coder_that_only_reads_is_told_once_to_edit(tmp_path):
+    llm = ReadingCoder()
+    result, trace = run(tmp_path, "improved", llm, budget=60_000)
+    assert kinds(trace).count("edit_nudge") == 1
+    assert result["stop"] == "finished" and "+    return a + b" in result["patch"]
+
+
+def test_systems_without_the_checkpoint_never_nudge(tmp_path):
+    for system in ("baseline", "handoff", "improved-no-A"):
+        _, trace = run(tmp_path / system, system, ReadingCoder(), budget=30_000)
+        assert "edit_nudge" not in kinds(trace)
+
+
+# ---- B: evidence and empty patches --------------------------------------------------------------
+
+def test_evidence_is_a_test_run_or_a_scratch_script():
+    ok, bad = {"exit": 0, "tail": ""}, {"exit": 1, "tail": ""}
+    assert verified_pass([{**ok, "command": "./tests/runtests.py --settings=test_sqlite forms_tests"}])
+    assert verified_pass([{**ok, "command": f"python {SCRATCH}/repro.py"}])
+    assert not verified_pass([{**ok, "command": "git diff"}, {**ok, "command": "cat x.py"}])
+    assert not verified_pass([{**ok, "command": "python -m pytest a"}, {**bad, "command": f"python {SCRATCH}/r.py"}])
+    assert not verified_pass([])
+
+
+def test_empty_patch_skips_the_tester_and_repeated_empty_rounds_escalate(tmp_path):
+    steps = [finish(HANDOFF), finish("looked around"), finish("still looking"),     # two empty Coder turns
+             finish(json.dumps({"root_cause": "add subtracts"})), FIX, finish("fixed"),
+             call("run_command", command=TEST), finish("ok", True)]
+    llm = FakeLLM(steps)
+    result, trace = run(tmp_path, "improved", llm)
+    k = kinds(trace)
+    assert k.count("tester_skipped") == 2 and "escalate" in k
+    finishes = [e["role"] for e in trace.events if e["kind"] == "finish"]
+    assert finishes == ["architect", "coder", "coder", "architect", "coder", "tester"]
+    assert result["stop"] == "finished" and result["rediagnoses"] == 1
+    # two skipped rounds and the real Tester turn each update the case file
+    assert sum(e["kind"] == "case_file" and e["role"] == "tester" for e in trace.events) == 3
+
+
+def test_empty_patch_still_reaches_the_tester_without_b(tmp_path):
+    steps = [finish(HANDOFF), finish("looked around"), call("run_command", command=TEST), finish("fails", False),
+             FIX, finish("fixed"), call("run_command", command=TEST), finish("ok", True)]
+    result, trace = run(tmp_path, "baseline", FakeLLM(steps))
+    assert "tester_skipped" not in kinds(trace) and result["stop"] == "finished"
+
+
+def test_earlier_systems_keep_their_prompt_versions():
+    assert prompt_version(RunConfig("single", 1000, "m")) == "ae749257"
+    assert prompt_version(RunConfig("baseline", 1000, "m")) == "ffc357b6"
+    assert prompt_version(RunConfig("handoff", 1000, "m")) == "75fe7450"
+    assert NO_PATCH

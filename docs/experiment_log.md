@@ -260,3 +260,40 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
 - Preliminary scores before the rerun: 400k 6/14 resolved (handoff in pilot3: 8/14); the 4 finished 800k runs all
   resolved. To be analyzed once all 28 runs are done.
 
+## 2026-12-03 pilot4 results (improved = handoff + A + A+ + B, dev, 400k and 800k)
+- Rerun of the 10 failed 800k runs with the service account: `{'skipped': 18, 'done': 10}`, total $21.00 for pilot4.
+- Resolved: **400k 6/14** (single-file 6/7, multi-file 0/7); **800k 8/14** (single-file 6/7, multi-file 2/7).
+  For comparison, `handoff` at 400k (pilot3): 8/14 (7/7, 1/7). With 14 issues a difference of 2 is within noise.
+- Localization is not the bottleneck: in 28/28 runs an Architect anchor names a file of the reference fix.
+- The Coder still does not edit on multi-file issues. In the failed multi-file runs it makes **no edit attempt at
+  all** and spends its share re-investigating: about 15 to 30 reads and searches plus test and shell commands, then is
+  forced out. A+ lowered Coder reads (failed multi-file runs: pilot3 11 to 19, pilot4 400k 5 to 13) but did not make
+  the Coder edit.
+- B: no escalation fired in any of the 28 runs. A Tester `passed=true` was rejected for lack of a passing
+  reproduction script in 5 runs; in 3 of them the patch was already correct (11740 and 13809 at 400k, 16454 at 800k).
+  In 16454 at 800k the extra rounds after the rejected pass ended in a regression (the 400k run had resolved it).
+- Tester rounds on an empty patch: in 7 of 8 failed 400k runs the Tester ran a second time on the same, empty patch.
+- At 800k the step limit binds: 7 of 14 runs stopped at `max_steps` (80 LLM calls) before the token budget. The 800k
+  level would partly measure the step cap rather than the budget.
+- At 800k the Architect uses its whole share (about 300k) although localization is already right at 400k.
+
+## 2026-12-03 Pre-freeze changes from pilot4 (no paid runs)
+- Decision (Haotian): two budget levels (400k, 800k); apply the three changes below, validate on dev, then freeze.
+- **Step limit scales with the budget** (all systems): `max_steps` = 80 per 400k tokens, at least 80. Runs at or below
+  400k are unchanged (80); 800k gets 160. Each result now records `max_steps`. Reason: 7 of 14 pilot4 runs at 800k
+  stopped at 80 LLM calls before the token budget.
+- **Edit checkpoint** (`edit_checkpoint` flag, part of improvement 2 with the case file and anchors): when a Coder
+  turn has used 40% of its allowance without a source edit, the framework tells it once to make its best edit now
+  (`edit_nudge` event). Reason: in the failed multi-file pilot4 runs the Coder never attempted an edit.
+- **B revised:** `passed=true` is accepted if the Tester's last run of the relevant tests *or* of a scratch
+  reproduction script exited 0 (was: a reproduction script only, which rejected 3 correct patches). A round whose patch
+  is empty skips the Tester, hands the Coder an explicit "nothing to test, implement the fix" note, and counts as a
+  failed round, so two empty rounds escalate to the Architect (`tester_skipped` event). Reason: in 7 of 8 failed 400k
+  runs the Tester spent a turn on an empty patch.
+- Grouping for the report: improvement 1 = handoff (problem: the Architect does not hand off); improvement 2 = case
+  file + code anchors + edit checkpoint (problem: the Coder does not act on the handoff); B = evidence-based acceptance
+  and escalation, kept only if dev validation shows no harm. Ablations: `handoff`, `improved-no-A`, `improved-no-B`.
+- Prompt versions: single `ae749257`, baseline `ffc357b6`, handoff `75fe7450` (unchanged, pinned); improved `06097661`,
+  improved-no-A `46408b7e`, improved-no-B `a7ccc07c`. Tests: 107 passed, 1 skipped (new `tests/test_checkpoints.py`).
+- Next: dev validation of `improved` at 400k (pilot5), compared with pilot3 (handoff) and pilot4.
+

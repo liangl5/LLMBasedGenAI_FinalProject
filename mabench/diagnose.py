@@ -50,7 +50,7 @@ def trace_metrics(events: list, gold_files=()) -> dict:
     first_source_edit = first_gold_edit = None
     last_handoff, last_role, coder_inputs = "", None, []
     forced = {"architect": 0, "coder": 0, "tester": 0}
-    wrap_ups = escalations = passed_rejected = 0
+    wrap_ups = escalations = passed_rejected = edit_nudges = tester_skipped = 0
     snapshots, coder_turn_edits, anchor_files = [], [], set()
     architect_reads, coder_reads, coder_rereads = set(), 0, 0
     for e in events:
@@ -72,6 +72,10 @@ def trace_metrics(events: list, gold_files=()) -> dict:
             escalations += 1
         elif kind == "passed_rejected":
             passed_rejected += 1
+        elif kind == "edit_nudge":
+            edit_nudges += 1
+        elif kind == "tester_skipped":
+            tester_skipped += 1
         elif kind == "patch_snapshot":
             snapshots.append(e["digest"])
         elif kind == "anchors":
@@ -136,6 +140,7 @@ def trace_metrics(events: list, gold_files=()) -> dict:
             "unchanged_patch_rounds": sum(a == b for a, b in zip(snapshots, snapshots[1:])),
             "empty_patch_rounds": sum(d == empty_digest for d in snapshots),
             "escalations": escalations, "passed_rejected": passed_rejected,
+            "edit_nudges": edit_nudges, "tester_skipped": tester_skipped,
             # Coder turns whose source edits touch none of the files the Architect named or anchored.
             "coder_turns_off_plan": sum(not (t & planned) for t in edit_turns) if planned else None,
             "coder_reads": coder_reads if team else None,

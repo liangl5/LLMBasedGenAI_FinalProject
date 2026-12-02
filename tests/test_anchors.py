@@ -161,3 +161,5 @@ def test_metrics_for_loops_escalation_rereads_and_off_plan_edits(tmp_path):
     assert m["escalations"] == 1 and m["passed_rejected"] == 1
     assert m["coder_reads"] == 2 and m["coder_reread_share"] == 0.5
     assert m["coder_turns_off_plan"] == 1 and m["anchor_files"] == ["a.py"]
+    assert m["edit_nudges"] == 0 and m["tester_skipped"] == 0
+    assert trace_metrics([ev("edit_nudge", "coder"), ev("tester_skipped", "tester")])["edit_nudges"] == 1

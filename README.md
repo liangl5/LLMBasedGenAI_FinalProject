@@ -12,11 +12,12 @@ Do multi-agent coding teams beat one strong agent when both get the **same token
 | `simple` | The team plus the proposal's simple candidates: structured handoffs, a shared work record, and a fix-loop limit |
 | `handoff` | The team with budget-aware handoff: each role turn gets an enforced share of the remaining budget (Architect 35%, Coder 35%, Tester 30%; unused tokens flow forward), is asked once to finish when it is used up, and is then handed off by the framework |
 
-A+ and B can each be switched off for ablations (`improved-no-A`, `improved-no-B`); both ablations keep the handoff.
+The case-file group (A, A+, edit checkpoint) and B can each be switched off for ablations (`improved-no-A`, `improved-no-B`); both ablations keep the handoff, and `handoff` alone is the third ablation.
 
 - **A, case file:** the framework keeps the Architect's root cause, the files inspected, and every fix attempt with its test output, and shows this record to every agent. Only the Architect can change the root cause.
 - **A+, code anchors:** the Architect also names up to three code locations (file and line range). The framework copies those lines, as they currently are in the repository, into every later agent's task, so the Coder can edit without re-reading them. If the Architect is handed off by force, its last source reads become the anchors.
-- **B, verified tests and escalation:** the Tester's `passed=true` counts only after a reproduction script under `.mabench_scratch/` exits 0; after two failed rounds the team returns to the Architect for one re-diagnosis instead of looping.
+- **Edit checkpoint:** a Coder turn that has used 40% of its share without changing any source file is told once to make its best edit now.
+- **B, evidence-based acceptance and escalation:** the Tester's `passed=true` counts only if its last run of the relevant tests or of a reproduction script under `.mabench_scratch/` exited 0; a round with an empty patch skips the Tester; after two failed rounds the team returns to the Architect for one re-diagnosis instead of looping.
 
 Fairness settings shared by every system: the Django test-runner hint, a scratch directory excluded from patches, write limits for the Architect and Tester, and the same remaining-budget line on every call. All systems share the model, sampling settings, tools, step limit, and token budget. The budget counts every prompt, handoff, and retry.
 

@@ -7,7 +7,7 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from .agent import WRAP_UP, Context, run_agent
+from .agent import EDIT_NOW, WRAP_UP, Context, run_agent
 from .budget import BudgetExceeded
 from .provenance import provenance
 from .sandbox import SCRATCH, repo_path
@@ -72,9 +72,12 @@ ANCHORS_ALL = (" Code excerpts below the case file are copied from the repositor
 EXCERPTS_HEADER = "=== Code excerpts (current repository) ==="
 
 # Improvement B: verified tests and escalation back to the Architect.
-ESCALATE_TESTER = (f" You must run a reproduction script under {SCRATCH}/ before you finish. If none exists, write one"
-                   " that exits with a non-zero code while the bug is present and with code 0 once it is fixed."
-                   " passed=true is accepted only if your last run of such a script exits with code 0.")
+ESCALATE_TESTER = (" passed=true is accepted only with evidence: your last run of the most relevant tests or of a"
+                   f" reproduction script under {SCRATCH}/ must exit with code 0. Where the existing tests do not cover"
+                   " the issue, write a reproduction script that exits non-zero while the bug is present and 0 once it is"
+                   " fixed.")
+NO_PATCH = ("The previous Coder turn changed no source file, so there was nothing to test. Implement the fix in the source"
+            " code now.")
 REDIAGNOSE = ("Fix attempts based on the current root cause failed repeatedly. Re-examine the issue and the recorded"
               " failures. Keep the root cause only if you still believe it; otherwise replace it with a better one.")
 
@@ -95,7 +98,9 @@ def prompts_for(cfg) -> dict:
         out.update(case_anchors=CASE_ANCHORS, anchors_all=ANCHORS_ALL, excerpts=EXCERPTS_HEADER,
                    anchor_limits=repr((cfg.max_anchors, cfg.anchor_lines, cfg.anchor_chars)))
     if f.escalate:
-        out.update(escalate_tester=ESCALATE_TESTER, rediagnose=REDIAGNOSE)
+        out.update(escalate_tester=ESCALATE_TESTER, rediagnose=REDIAGNOSE, no_patch=NO_PATCH)
+    if f.edit_checkpoint:
+        out.update(edit_now=EDIT_NOW, edit_checkpoint_share=repr(cfg.edit_checkpoint_share))
     if f.role_budget:
         out.update(wrap_up=WRAP_UP, shares=repr(cfg.role_shares))
     return out
@@ -319,9 +324,19 @@ def patch_digest(patch: str) -> str:
 
 # ---- Improvement B: verified pass ---------------------------------------------------------------
 
+TEST_RUN = re.compile(r"runtests\.py|pytest|-m unittest|\btest_\w+\.py")
+
+
+def is_evidence(command: str) -> bool:
+    """A command whose exit code says whether the fix works: a test run or a reproduction script in scratch."""
+    return SCRATCH in command or bool(TEST_RUN.search(command))
+
+
 def verified_pass(command_results: list) -> bool:
-    """passed=true counts only if the Tester's last scratch-script run exited 0."""
-    runs = [c for c in command_results if SCRATCH in c["command"]]
+    """passed=true counts only if the Tester's last test run or reproduction-script run exited 0.
+
+    pilot4 required a reproduction script and so rejected three correct patches whose tests the Tester had run."""
+    runs = [c for c in command_results if is_evidence(c["command"])]
     return bool(runs) and runs[-1]["exit"] == 0
 
 
@@ -372,16 +387,19 @@ def _team_graph(ctx):
             parts.append(extra)
         return "\n\n".join(parts)
 
-    def step(state, role, system, extra=""):
-        before = ctx.sandbox.diff() if role in ("architect", "tester") else None
+    def step(state, role, system, extra="", before=None):
+        if before is None and role in ("architect", "tester"):
+            before = ctx.sandbox.diff()
         if role == "tester":  # diagnosis only: lets us see rounds in which the Coder changed nothing
             ctx.trace.emit("patch_snapshot", role, chars=len(before), digest=patch_digest(before),
                            files=sorted(set(_PATCH_FILE.findall(before))))
-        limit = None
+        limit = edit_by = None
         if flags.role_budget:
             limit = turn_allowance(cfg, role, ctx.ledger.remaining)
             ctx.trace.emit("role_share", role, allowance=limit, remaining=ctx.ledger.remaining)
-        r = run_agent(ctx, role, system + suffix, task(state, extra), turn_limit=limit)
+        if flags.edit_checkpoint and role == "coder":
+            edit_by = int((limit or ctx.ledger.remaining) * cfg.edit_checkpoint_share)
+        r = run_agent(ctx, role, system + suffix, task(state, extra), turn_limit=limit, edit_by=edit_by)
         if before is not None and ctx.sandbox.diff() != before:  # source changed through run_command
             ctx.trace.emit("role_violation", role, via="run_command")
         handoff = json.dumps(parse_handoff(r.summary)) if flags.structured_handoff else r.summary
@@ -415,18 +433,29 @@ def _team_graph(ctx):
         return update
 
     def tester(state):
+        patch = ctx.sandbox.diff()
+        if flags.escalate and not patch:
+            # B: nothing to test. Counts as a failed round (so repeated empty rounds escalate) without a Tester turn.
+            ctx.trace.emit("tester_skipped", "tester", reason="empty patch")
+            update = {"handoff": NO_PATCH, "record": state.get("record", []) + ["tester: skipped, no source change"]}
+            if flags.case_file:
+                save_case(update, "tester", record_tester(state.get("case") or new_case(), NO_PATCH, [], "no_change"))
+            return _after_failed_round(state, update)
         system = TESTER + (ESCALATE_TESTER if flags.escalate else "")
-        r, update = step(state, "tester", system)
+        r, update = step(state, "tester", system, before=patch)
         passed = r.passed
         if passed and flags.escalate and not verified_pass(r.command_results):
             passed = False
-            ctx.trace.emit("passed_rejected", "tester", reason="no passing reproduction script run")
+            ctx.trace.emit("passed_rejected", "tester", reason="no passing test or reproduction run")
         if flags.case_file:
             verdict = "passed" if passed else ("passed_rejected" if r.passed else "failed")
             save_case(update, "tester", record_tester(state.get("case") or new_case(), r.summary,
                                                       r.command_results, verdict))
         if passed:
             return {**update, "passed": True, "stop": "finished"}
+        return _after_failed_round(state, update)
+
+    def _after_failed_round(state, update):
         loops = state.get("fix_loops", 0) + 1
         failed = state.get("failed_since_diagnosis", 0) + 1
         update.update(fix_loops=loops, failed_since_diagnosis=failed, next="coder")
@@ -470,7 +499,8 @@ def run_system(cfg, issue: dict, llm, sandbox, trace, ledger) -> dict:
               "model": cfg.model, "stop": state.get("stop", "unknown"), "patch": patch,
               "tokens": ledger.used, "input_tokens": ledger.input_tokens, "output_tokens": ledger.output_tokens,
               "cached_tokens": ledger.cached_tokens,
-              "by_role": dict(ledger.by_role), "llm_calls": ledger.steps, "tool_calls": tool_calls,
+              "by_role": dict(ledger.by_role), "llm_calls": ledger.steps, "max_steps": cfg.max_steps,
+              "tool_calls": tool_calls,
               "fix_loops": state.get("fix_loops", 0), "rediagnoses": state.get("rediagnoses", 0),
               "latency_s": round(time.time() - started, 3), **origin}
     trace.emit("end", "system", stop=result["stop"], tokens=result["tokens"], patch_chars=len(patch))

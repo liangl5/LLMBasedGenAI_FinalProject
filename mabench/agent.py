@@ -10,6 +10,9 @@ COMPACT_PROMPT = "Summarize this work log: root-cause beliefs, files inspected, 
 MASKED = "[output omitted to save budget: {note}. Call the tool again if you need it.]"
 WRAP_UP = ("\n\n[handoff] Your role's share of the team budget is used up. Call finish now with your best current"
            " conclusions so the next team member can continue.")
+EDIT_NOW = ("\n\n[progress] You have used {pct}% of your budget share without changing any source file. The"
+            " case file and the code excerpts already point to the code to change. Make your best edit to the source"
+            " now, then run the most relevant tests; investigate further only if that edit turns out wrong.")
 FORCED = ("[Forced handoff: the {role} used its budget share without calling finish.]\n"
           "Last notes: {notes}\nFiles read: {reads}\nCommands run: {commands}")
 
@@ -116,13 +119,21 @@ def _forced_summary(role, result, last_text) -> str:
 
 
 def run_agent(ctx: Context, role: str, system: str, task: str, use_compaction: bool = False,
-              turn_limit: int | None = None) -> AgentResult:
+              turn_limit: int | None = None, edit_by: int | None = None) -> AgentResult:
     """`turn_limit` (handoff improvement only): tokens this turn may use. When reached, the agent is asked once to
-    finish; if its next reply still does not finish, the framework ends the turn with a summary of what it did."""
+    finish; if its next reply still does not finish, the framework ends the turn with a summary of what it did.
+
+    `edit_by` (edit checkpoint only): after this many tokens without a source edit, the agent is told once to edit now."""
     messages = [{"role": "system", "content": system}, {"role": "user", "content": task}]
     result = AgentResult()
-    start, warned, last_text = ctx.ledger.used, False, ""
+    start, warned, last_text, nudged = ctx.ledger.used, False, "", False
     while True:
+        spent = ctx.ledger.used - start
+        if edit_by is not None and not nudged and not result.edited and spent >= edit_by:
+            nudged = True
+            pct = round(100 * spent / turn_limit) if turn_limit else round(100 * spent / max(edit_by, 1))
+            ctx.trace.emit("edit_nudge", role, used=spent, at=edit_by)
+            messages[-1] = {**messages[-1], "content": (messages[-1].get("content") or "") + EDIT_NOW.format(pct=pct)}
         if turn_limit is not None and ctx.ledger.used - start >= turn_limit:
             if warned:
                 result.summary, result.forced = _forced_summary(role, result, last_text), True
