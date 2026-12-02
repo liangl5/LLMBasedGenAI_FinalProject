@@ -7,6 +7,7 @@ KEEP_RECENT_MESSAGES = 8
 NUDGE = "Continue by calling a tool. Call finish when your turn is done."
 BUDGET_NOTE = "\n\n[budget] This run has used {used} of {limit} tokens; {remaining} remain. Plan your work to fit."
 COMPACT_PROMPT = "Summarize this work log: root-cause beliefs, files inspected, edits, test results, next steps.\n"
+MASKED = "[output omitted to save budget: {note}. Call the tool again if you need it.]"
 
 
 @dataclass
@@ -39,6 +40,25 @@ def command_result(command: str, output: str) -> dict:
     return {"command": command, "exit": code, "tail": tail}
 
 
+def tool_note(name: str, args: dict, output: str) -> str:
+    """One line that says what an old tool call did, so the model knows it happened without paying for its output."""
+    shown = ", ".join(f"{k}={truncate(str(v), 80)}" for k, v in args.items())
+    return f"{name}({shown}) returned {len(output)} chars"
+
+
+def mask_old_outputs(messages, keep: int):
+    """Keep the last `keep` tool outputs in full and shrink older ones, so context stops growing with every step.
+
+    Applied identically to every role in every system; the stored history is never modified.
+    """
+    tool_idx = [i for i, m in enumerate(messages) if m["role"] == "tool"]
+    old = set(tool_idx[:-keep] if keep > 0 else tool_idx)
+    if not old:
+        return messages
+    return [{**m, "content": MASKED.format(note=m.get("note", m["name"]))} if i in old else m
+            for i, m in enumerate(messages)]
+
+
 def _chars(messages) -> int:
     return sum(len(m.get("content") or "") for m in messages)
 
@@ -55,8 +75,9 @@ def _complete(ctx, role, messages):
     allowed = ctx.ledger.reserve(chars)
     ctx.trace.emit("llm_request", role, context_chars=chars)
     r = ctx.llm.complete(sent, TOOL_SCHEMAS, min(allowed, ctx.cfg.max_output_tokens), ctx.cfg.temperature)
-    ctx.ledger.charge(role, r.input_tokens, r.output_tokens)
+    ctx.ledger.charge(role, r.input_tokens, r.output_tokens, r.cached_tokens)
     ctx.trace.emit("llm_response", role, input_tokens=r.input_tokens, output_tokens=r.output_tokens,
+                   cached_tokens=r.cached_tokens,
                    used=ctx.ledger.used, budget=ctx.ledger.limit, text=truncate(r.text, 1000))
     return r
 
@@ -83,7 +104,7 @@ def run_agent(ctx: Context, role: str, system: str, task: str, use_compaction: b
     while True:
         if use_compaction:
             messages = compact(ctx, role, messages)
-        r = _complete(ctx, role, messages)
+        r = _complete(ctx, role, mask_old_outputs(messages, ctx.cfg.keep_tool_outputs))
         messages.append({"role": "assistant", "content": r.text, "tool_calls": r.tool_calls, "raw": r.raw})
         if not r.tool_calls:
             messages.append({"role": "user", "content": NUDGE})
@@ -108,4 +129,5 @@ def run_agent(ctx: Context, role: str, system: str, task: str, use_compaction: b
                     result.command_results.append(command_result(str(c.args.get("command")), output))
             ctx.trace.emit("tool", role, tool=c.name, args={k: truncate(str(v), 300) for k, v in c.args.items()},
                            ok=ok, output_chars=len(output), output=truncate(output, 500))
-            messages.append({"role": "tool", "name": c.name, "id": c.id, "content": output})
+            messages.append({"role": "tool", "name": c.name, "id": c.id, "content": output,
+                             "note": tool_note(c.name, c.args, output)})

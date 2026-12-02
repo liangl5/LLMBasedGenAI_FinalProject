@@ -321,6 +321,7 @@ def run_system(cfg, issue: dict, llm, sandbox, trace, ledger) -> dict:
     result = {"instance_id": issue["instance_id"], "system": cfg.system, "budget": cfg.token_budget,
               "model": cfg.model, "stop": state.get("stop", "unknown"), "patch": patch,
               "tokens": ledger.used, "input_tokens": ledger.input_tokens, "output_tokens": ledger.output_tokens,
+              "cached_tokens": ledger.cached_tokens,
               "by_role": dict(ledger.by_role), "llm_calls": ledger.steps, "tool_calls": tool_calls,
               "fix_loops": state.get("fix_loops", 0), "rediagnoses": state.get("rediagnoses", 0),
               "latency_s": round(time.time() - started, 3), **origin}

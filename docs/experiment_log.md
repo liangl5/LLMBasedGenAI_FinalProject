@@ -62,3 +62,23 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
   so no `prompt_version` changes. Applied before any paid run.
 - Check: new test `test_same_second_same_size_edit_is_never_hidden_by_bytecode` fails without the fix and passes
   with it; full suite 67 passed, 1 skipped with the variable unset
+
+## 2026-12-01 Smoke test and cost controls
+- Model: `gemini-3.8-flash` on the global endpoint (`gemini-2.5-flash` and `gemini-2.5-pro` return 404 on this project).
+  List price $1.50 / $7.50 per 1M input / output tokens; a 50% credit-back promotion runs until 2026-12-31, but whether
+  it applies to the education credit is unknown, so caps use list prices.
+- Smoke run: `single`, 1 dev issue per category, 200k budget. Both runs (django__django-15563, django__django-16100)
+  stopped at `token_budget` after 14 and 16 LLM calls with **empty patches**; cost $0.65 in total.
+- Diagnosis from the traces: the agent explored sensibly, but every call resends the whole history, and each file read
+  added about 8,000 chars that stayed in context. Cumulative input grew quadratically (call 14 alone sent 28k tokens),
+  so 96% of the budget was input and the runs ended before any edit. Real SWE-bench agents need 30 to 60 steps.
+- Changes, identical for every system (shared agent loop and tools):
+  - Observation masking: only the last 3 tool outputs stay in full; older ones become a one-line note such as
+    `read_file(path=..., start_line=...) returned N chars`. The stored history is unchanged.
+  - `read_file` returns up to 200 lines (was 400); tool output cap 6,000 chars (was 8,000).
+  - Gemini's `cachedContentTokenCount` is recorded per call and in `result.json`. The token budget still counts cached
+    input fully; only the dollar cost uses the cached rate (`--usd-cached`, default 10% of the input price).
+  - Money reserved per in-flight run now assumes 10% output tokens instead of pricing every token as output; the old
+    rule blocked a valid second smoke run.
+- Prompt versions after this change: single `502b2969`, baseline `d182b439`, improved `0503a54e`, improved-no-A `37228f0f`, improved-no-B `266ae478`, simple `5fcaded8`. These replace the earlier values; no pilot had run yet.
+- Check: 72 passed, 1 skipped (5 new tests in `tests/test_cost_control.py`).

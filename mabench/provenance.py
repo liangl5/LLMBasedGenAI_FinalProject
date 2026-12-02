@@ -26,7 +26,7 @@ def prompt_version(cfg) -> str:
     Computed per system, so adding prompts for one system never changes another system's version.
     """
     from . import agent, systems, tools
-    blob = json.dumps([systems.prompts_for(cfg), tools.TOOL_SCHEMAS, agent.NUDGE, agent.BUDGET_NOTE,
+    blob = json.dumps([systems.prompts_for(cfg), tools.TOOL_SCHEMAS, agent.NUDGE, agent.BUDGET_NOTE, agent.MASKED,
                        agent.COMPACT_PROMPT if cfg.system == "single" else None], sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()[:8]
 

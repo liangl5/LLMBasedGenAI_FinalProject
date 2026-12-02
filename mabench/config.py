@@ -46,6 +46,7 @@ class RunConfig:
     max_rediagnoses: int = 1        # B: re-diagnoses allowed before the team stops
     case_file_chars: int = 6000     # A: cap on the rendered case file
     compact_at_chars: int = 120_000
+    keep_tool_outputs: int = 3      # older tool outputs are replaced by a one-line note (all systems)
 
     def __post_init__(self):
         if self.system not in SYSTEMS:

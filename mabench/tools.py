@@ -1,8 +1,8 @@
 """The one toolset every agent in every system receives."""
 from .sandbox import SCRATCH, repo_path
 
-MAX_TOOL_OUTPUT = 8000
-MAX_READ_LINES = 400
+MAX_TOOL_OUTPUT = 6000
+MAX_READ_LINES = 200
 WRITE_LIMITED_ROLES = ("architect", "tester")
 REFUSED = "ERROR: refused"
 
@@ -15,7 +15,7 @@ def _schema(name, description, required=(), **props):
 _STR, _INT, _BOOL = {"type": "STRING"}, {"type": "INTEGER"}, {"type": "BOOLEAN"}
 
 TOOL_SCHEMAS = [
-    _schema("read_file", "Read a repository file with line numbers (up to 400 lines).", ["path"],
+    _schema("read_file", "Read a repository file with line numbers (up to 200 lines from start_line).", ["path"],
             path=_STR, start_line=_INT),
     _schema("search", "Search Python files with a regular expression.", ["pattern"], pattern=_STR, path=_STR),
     _schema("edit_file", "Replace one exact, unique string. With empty old_text, create a new file.",

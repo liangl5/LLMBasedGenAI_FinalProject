@@ -29,6 +29,7 @@ class LLMResponse:
     input_tokens: int = 0
     output_tokens: int = 0
     raw: list | None = None
+    cached_tokens: int = 0      # part of input_tokens served from Gemini's prompt cache (billed at a lower rate)
 
 
 def call(name: str, **args) -> LLMResponse:
@@ -81,11 +82,12 @@ def parse_gemini(data: dict) -> LLMResponse:
     parts = (candidates[0].get("content") or {}).get("parts") or []
     usage = data.get("usageMetadata") or {}
     prompt = usage.get("promptTokenCount", 0)
+    cached = min(usage.get("cachedContentTokenCount", 0), prompt)
     output = usage.get("candidatesTokenCount", 0) + usage.get("thoughtsTokenCount", 0)
     text = "".join(p["text"] for p in parts if "text" in p and not p.get("thought"))
     calls = [ToolCall(p["functionCall"]["name"], p["functionCall"].get("args") or {})
              for p in parts if "functionCall" in p]
-    return LLMResponse(text, calls, prompt, output, parts)
+    return LLMResponse(text, calls, prompt, output, parts, cached)
 
 
 class VertexLLM:
