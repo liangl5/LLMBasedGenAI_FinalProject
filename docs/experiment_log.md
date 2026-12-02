@@ -248,3 +248,15 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
   and budget on its own issues, so paired comparisons stay on one machine. Selection only; prompts and agent behavior
   are unchanged. Tests: 99 passed, 1 skipped.
 
+## 2026-12-03 Dev validation of the final improved team (pilot4), interrupted
+- Command: `python -m mabench.run --split dev --systems improved --budgets 400000 800000 --exp results/pilot4 ...`
+  (code `1bb4361`, reworded as `6fc8e82`, same tree; prompt `81ade0d0`), cap $30.
+- At 17:29 the VM's personal gcloud login expired (Columbia accounts require periodic re-authentication). The runner
+  could no longer get an access token and 10 runs failed mid-way, all at 800k: `{'done': 18, 'error': 10}`, $12.77
+  spent, of which the partial work of the 10 failed runs is lost. 400k: 14/14 finished; 800k: 4/14 finished.
+- Fix (no code change): on the VM the gcloud configuration `genai-final` now uses the VM's default service account
+  (`gcloud config set account <compute service account>`), which never needs re-authentication; verified with a test
+  call. `docs/gcp_setup.md` step 7 now sets this up from the start. The 10 failed runs are rerun with the same command.
+- Preliminary scores before the rerun: 400k 6/14 resolved (handoff in pilot3: 8/14); the 4 finished 800k runs all
+  resolved. To be analyzed once all 28 runs are done.
+

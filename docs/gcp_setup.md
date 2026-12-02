@@ -186,18 +186,28 @@ runs. Scoring downloads the official SWE-bench data automatically.
 
 ## 7. Configure gcloud and the environment on the VM ☁️
 
-The VM has gcloud preinstalled. Create the same `genai-final` configuration there:
+The VM has gcloud preinstalled. Our code gets its Gemini access token from the gcloud configuration `genai-final`.
+On the VM, that configuration must use the **VM's own service account**, not your Columbia login: Columbia accounts
+must sign in again every so often, and when that login expires in the middle of an experiment, every running issue
+fails (this happened to us after about 7 hours). The service account never needs a new sign-in.
 
 ```bash
 gcloud config configurations create genai-final && gcloud config set project <PROJECT_ID>
 ```
 
 ```bash
-gcloud auth login --no-launch-browser
+SA=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email) && echo $SA && gcloud config set account $SA
 ```
 
-This prints a link. Open it in your laptop's browser, sign in with your Columbia account, and paste the verification
-code back into the VM terminal.
+The printed account looks like `123456789-compute@developer.gserviceaccount.com`. Do **not** run `gcloud auth login`
+on the VM; it would switch the configuration back to your personal login.
+
+If the Gemini check in step 8c later returns HTTP 403 (`PERMISSION_DENIED`), give the service account access to
+Vertex AI from your laptop 💻, replacing `<SA>` with the printed account, and retry after a minute:
+
+```bash
+gcloud projects add-iam-policy-binding <PROJECT_ID> --member=serviceAccount:<SA> --role=roles/aiplatform.user
+```
 
 Set the environment variables once; they load automatically at every login. `MABENCH_PROJECT` is the **only** project
 that paid runs are allowed to bill, so a typo here makes runs refuse to start rather than bill the wrong project:
@@ -335,7 +345,8 @@ docker image prune -a -f
 | `not authorized` from IAP | Usually transient; retry. Otherwise make sure you are the project owner and IAP is enabled (step 3). |
 | `curl` to Docker Hub times out | The NAT from step 4 is missing or in another region than the VM. |
 | `permission denied ... docker.sock` | You did not log out and back in after `usermod` (step 6). |
-| `Token has been expired or revoked` / reauthentication error | Run `gcloud auth login --no-launch-browser` again on the VM (or `gcloud auth login` on the laptop). |
+| `Reauthentication required` / `Token has been expired or revoked` on the **laptop** | Run `gcloud auth login` on the laptop. The run on the VM is not affected. |
+| `error.json` with `CalledProcessError: ... gcloud auth print-access-token` | The VM is using a personal login that expired. Redo the service-account commands in step 7, then rerun the same command: only the failed issues run again. |
 | Vertex HTTP 404 for the model | Use exactly `gemini-3.8-flash` with location `global`; the 2.5 models return 404 in our projects. |
 | Vertex HTTP 403 | The Vertex AI API is not enabled, or `<PROJECT_ID>` in the URL is wrong. |
 | Vertex HTTP 429 | Rate limit; the runner retries automatically. If it keeps happening, lower `--workers` to 3. |
