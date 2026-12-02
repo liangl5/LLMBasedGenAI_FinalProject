@@ -231,3 +231,9 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
   metrics.
 - Next: dev validation of `improved` at 400k (14 runs, about $8), compared with pilot3 on the new metrics.
 
+
+## 2026-12-03 Commit `1bb4361` reworded
+- The commit message of `1bb4361` ("Add code anchors to the case file and compose the final improved team") was
+  reworded and force-pushed. Only the message changed: the code is identical.
+- Runs in `results/pilot4` record `git_commit = 1bb4361`. That code is the commit on this branch whose tree is
+  `d701ff0fd7430e686bb73ef99c44d18be50f198c`; check with `git rev-parse <commit>^{tree}`.
