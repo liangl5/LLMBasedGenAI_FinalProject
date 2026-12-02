@@ -180,3 +180,25 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
   baseline starving the team and `handoff` forcing a handoff and fixing the bug; one that obeys the wrap-up is not
   forced; the allowance formula is checked on known values.
 - Next: run `handoff` on the 14 dev issues, diagnose with the same rules, and choose the second improvement.
+
+## 2026-12-02 Handoff on the dev split (pilot3)
+- Command: `python -m mabench.run --split dev --systems handoff --budgets 400000 --exp results/pilot3 ...` then
+  `python -m mabench.evaluate results/pilot3`. Code `3c8cf97`, prompt `75fe7450`, clean tree, 14 done, 0 errors, $8.21.
+- Archive: `results/pilot3.tgz` sha256 `3ae50f639e201d81ec6bd067895ffaf328558ef30ff240ae2a0a76b496c8191a`;
+  summaries in `reports/diagnose3/`.
+- Result: **8/14 resolved** (single-file 7/7, multi-file 1/7), versus 3/14 for both single and baseline v2.
+  The Coder started in 14/14 runs (baseline v2: 4/14). Mean tokens 352k, 67.9 LLM calls.
+- New main failure: all 6 unresolved runs are multi-file and end with no source edit. The Coder spends its turns
+  re-reading code: 90% of its reads in unresolved runs (98% in resolved runs) are files the Architect already read,
+  and it uses 12.5 searches on average (3.9 in resolved runs), then is forced out without editing. The handoff passes
+  conclusions but not the code context behind them.
+- Secondary observations: in 3 resolved runs (11740, 13809, 16454) the Tester never confirmed a correct patch, adding
+  fix rounds; forced-handoff summaries often contain no notes because the model rarely writes text alongside tool calls.
+- Decision (Haotian): final `improved` = handoff + A+ + B.
+  - A+ = case file (A) extended with code anchors: the Architect finishes with file and line ranges, and the framework
+    attaches those excerpts to the case file so the Coder does not re-read them. Targets the observed re-reading.
+  - B = verified tests with escalation, kept although no wrong-direction loops were observed yet: at the 800k budget
+    the Coder will edit more and fix rounds become likelier, and lost root causes and futile loops are common failure
+    modes of multi-agent systems in the literature. Ablations will show whether A+ and B help at each budget.
+- Spend so far: $32.23 by our tracker (GCP credit page showed $8.36 used, likely billing lag or the 50% promotion;
+  recheck on 12/3).
