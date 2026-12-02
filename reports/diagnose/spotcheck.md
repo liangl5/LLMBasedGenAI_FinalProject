@@ -1,3 +1,5 @@
+> Note: the two baseline entries below are from the v1 baseline (prompt bug) and are superseded; the single-agent entries remain valid.
+
 # Spot-check: 5 failure labels
 
 For each run, read the evidence and write **agree** or **disagree (should be X)** in `docs/diagnosis.md` section 5.

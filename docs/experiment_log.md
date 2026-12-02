@@ -145,3 +145,18 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
   forbidden to do.
 - Consequence: the baseline diagnosis in `results/pilot` (prompt `5ad34777`) is kept as a record but superseded; the
   baseline is rerun on the same 14 dev issues into `results/pilot2`.
+
+## 2026-12-02 Baseline rerun with fixed role prompts (pilot2)
+- Command: `python -m mabench.run --split dev --systems baseline --budgets 400000 --exp results/pilot2 ...` then
+  `python -m mabench.evaluate results/pilot2`. Code `cdd15eb`, baseline prompt `ffc357b6`, clean tree, 14 done,
+  0 errors, $6.55.
+- Archive: `results/pilot2.tgz` sha256 `88afcde5b6deeacf672ceb1e9f9be6933d10e458a8a4e7a89ad26fd4fbd7d75d`;
+  summaries in `reports/diagnose2/`.
+- Result: 3/14 resolved, the same three issues as before. In 10 of 11 unresolved runs the Architect still used the
+  whole budget; in the 11th it handed off with 15k tokens left. The Coder started in 4 of 14 runs.
+- The fix changed the Architect's actions (reproduction experiments 43% -> 24% of its tokens; reading 50% -> 58%,
+  git history 3% -> 10%) but not the outcome. The main finding is therefore not an artifact of the prompt bug: a
+  handoff instruction alone does not make the Architect stop.
+- Decision proposed: first improvement = budget-aware handoff (enforced per-role budget shares). `docs/diagnosis.md`
+  updated to v2.
+- Spend so far: $24.02.
