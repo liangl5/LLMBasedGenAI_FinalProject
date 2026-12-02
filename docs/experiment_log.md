@@ -52,3 +52,13 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
 - Prompt versions at this commit: single `18e913fd`, baseline `b2cbb0bb`, improved `adf3ac03`,
   improved-no-A `05d35222`, improved-no-B `ad047870`, simple `4d8e8c64`. From here on, `single` and `baseline` must keep
   these values; any change to them invalidates the pilot as a comparison point.
+
+## 2026-12-01 Fix: stale Python bytecode in sandboxes
+- Found by: `test_escalation_sends_team_back_to_architect` failed on the VM but passed on macOS
+- Cause: an edit made within the same second that keeps the file size (`a * b` -> `a + b`) leaves the cached `.pyc`
+  valid, so Python ran the old code. The Mac shell already had `PYTHONDONTWRITEBYTECODE=1`, which hid the problem.
+  Real agents could hit the same case: edit, rerun, and wrongly conclude the fix had no effect.
+- Fix: both sandboxes run every command with `PYTHONDONTWRITEBYTECODE=1`, identical for all systems. Environment only,
+  so no `prompt_version` changes. Applied before any paid run.
+- Check: new test `test_same_second_same_size_edit_is_never_hidden_by_bytecode` fails without the fix and passes
+  with it; full suite 67 passed, 1 skipped with the variable unset

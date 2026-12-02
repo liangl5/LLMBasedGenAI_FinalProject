@@ -115,3 +115,17 @@ def test_prompts_mention_django_runner_and_scratch():
     from mabench.systems import ARCHITECT, CODER, SINGLE, TESTER
     assert all("./tests/runtests.py" in p for p in (SINGLE, ARCHITECT, CODER, TESTER))
     assert SCRATCH in TESTER and SCRATCH in ARCHITECT
+
+
+def test_same_second_same_size_edit_is_never_hidden_by_bytecode(tmp_path):
+    import os
+    repo = make_repo(tmp_path / "repo")
+    box = LocalSandbox(repo)
+    run = f'"{sys.executable}" -c "from calc import add; print(add(2, 3))"'
+    execute_tool(box, "edit_file", {"path": "calc.py", "old_text": "return a - b", "new_text": "return a * b"})
+    stat = (repo / "calc.py").stat()
+    assert box.run(run)[1].strip() == "6"
+    execute_tool(box, "edit_file", {"path": "calc.py", "old_text": "return a * b", "new_text": "return a + b"})
+    os.utime(repo / "calc.py", ns=(stat.st_atime_ns, stat.st_mtime_ns))  # same mtime and size as before
+    assert box.run(run)[1].strip() == "5"
+    assert not list(repo.rglob("*.pyc"))

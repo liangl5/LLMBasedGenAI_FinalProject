@@ -1,4 +1,5 @@
 """Execution sandboxes. Docker is used for experiments; LocalSandbox only for scripted tests."""
+import os
 import posixpath
 import re
 import shlex
@@ -7,6 +8,9 @@ from pathlib import Path
 
 REPO = "/testbed"
 ACTIVATE = "source /opt/miniconda3/bin/activate testbed"
+# Stale .pyc files can hide an edit made within the same second with the same file size. Every system runs without
+# bytecode caching so a fix is always what gets executed.
+NO_BYTECODE = {"PYTHONDONTWRITEBYTECODE": "1"}
 MAX_SEARCH_HITS = 100
 SCRATCH = ".mabench_scratch"
 # Scratch files and bytecode are never part of a submitted patch.
@@ -27,7 +31,7 @@ class LocalSandbox:
     def run(self, command: str, timeout: int = 300):
         try:
             r = subprocess.run(command, shell=True, cwd=self.root, capture_output=True, text=True,
-                               errors="replace", timeout=timeout)
+                               errors="replace", timeout=timeout, env={**os.environ, **NO_BYTECODE})
             return r.returncode, r.stdout + r.stderr
         except subprocess.TimeoutExpired:
             return 124, f"command timed out after {timeout}s"
@@ -83,7 +87,8 @@ class DockerSandbox:
                                   timeout=1800).stdout.strip()  # first use may pull a multi-GB image
 
     def _exec(self, script: str, stdin: bytes | None = None, timeout: int = 300):
-        wrapped = f"{ACTIVATE} >/dev/null 2>&1; timeout -k 5 {int(timeout)} bash -c {shlex.quote(script)}"
+        exports = " ".join(f"export {k}={v};" for k, v in NO_BYTECODE.items())
+        wrapped = f"{exports} {ACTIVATE} >/dev/null 2>&1; timeout -k 5 {int(timeout)} bash -c {shlex.quote(script)}"
         try:
             r = subprocess.run([*self.docker, "exec", "-i", "-w", REPO, self.cid, "bash", "-c", wrapped],
                                input=stdin or b"", capture_output=True, timeout=timeout + 30)
