@@ -8,6 +8,10 @@ from pathlib import Path
 REPO = "/testbed"
 ACTIVATE = "source /opt/miniconda3/bin/activate testbed"
 MAX_SEARCH_HITS = 100
+SCRATCH = ".mabench_scratch"
+# Scratch files and bytecode are never part of a submitted patch.
+DIFF = ("git add -N . && git diff HEAD -- . ':(exclude).mabench_scratch' "
+        "':(exclude,glob)**/__pycache__/**' ':(exclude,glob)**/*.pyc'")
 
 
 class LocalSandbox:
@@ -52,7 +56,7 @@ class LocalSandbox:
         return "\n".join(hits)
 
     def diff(self) -> str:
-        return self.run("git add -N . && git diff HEAD")[1]
+        return self.run(DIFF)[1]
 
     def close(self) -> None:
         pass
@@ -108,7 +112,7 @@ class DockerSandbox:
         return self._exec(script, timeout=60)[1]
 
     def diff(self) -> str:
-        return self._exec("git add -N . && git diff HEAD", timeout=60)[1]
+        return self._exec(DIFF, timeout=60)[1]
 
     def close(self) -> None:
         subprocess.run([*self.docker, "rm", "-f", self.cid], capture_output=True, timeout=60)

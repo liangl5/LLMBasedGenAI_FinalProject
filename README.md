@@ -8,9 +8,15 @@ Do multi-agent coding teams beat one strong agent when both get the **same token
 |---|---|
 | `single` | One agent with a terminal loop and context compaction |
 | `baseline` | Architect, Coder, and Tester with free-form handoffs |
-| `improved` | The team plus structured handoffs, a shared work record, and a fix-loop limit |
+| `improved` | The team plus (A) a persistent case file and (B) verified tests with escalation back to the Architect |
+| `simple` | The team plus the proposal's simple candidates: structured handoffs, a shared work record, and a fix-loop limit |
 
-Each improvement can be switched off for ablations (`improved-no-handoff`, `improved-no-record`, `improved-no-limit`). All systems share the model, sampling settings, tools, step limit, and token budget. The budget counts every prompt, handoff, and retry.
+Each improvement can be switched off for ablations (`improved-no-A`, `improved-no-B`).
+
+- **A, case file:** the framework keeps the Architect's root cause, the files inspected, and every fix attempt with its test output, and shows this record to every agent. Only the Architect can change the root cause.
+- **B, verified tests and escalation:** the Tester's `passed=true` counts only after a reproduction script under `.mabench_scratch/` exits 0; after two failed rounds the team returns to the Architect for one re-diagnosis instead of looping.
+
+Fairness settings shared by every system: the Django test-runner hint, a scratch directory excluded from patches, write limits for the Architect and Tester, and the same remaining-budget line on every call. All systems share the model, sampling settings, tools, step limit, and token budget. The budget counts every prompt, handoff, and retry.
 
 > **Status:** the harness is built and tested offline. No experiment has been run, so this repository contains no results yet.
 
@@ -70,7 +76,7 @@ SWE-bench Verified has 231 Django issues: 199 single-file and 32 multi-file. The
 
 ## Running experiments
 
-**Paid runs are locked.** A run needs `--paid`, a dollar cap, token prices, and `MABENCH_CREDIT_CONFIRMED=1`. Without `--paid`, the command only prints the run count and worst-case cost.
+**Paid runs are locked.** A run needs `--paid`, a dollar cap, token prices, `MABENCH_CREDIT_CONFIRMED=1`, `MABENCH_PROJECT=<gcp project id>`, and a clean git checkout (every result records its commit and prompt version). Without `--paid`, the command only prints the run count and worst-case cost.
 
 ```powershell
 # 1. Preview
@@ -85,7 +91,7 @@ python -m mabench.run --split dev --per-category 3 --budgets 50000 100000 200000
 python -m mabench.diagnose results/pilot
 
 # 4. Final matrix, using the two chosen improvements
-python -m mabench.run --split test --systems single baseline improved improved-no-handoff improved-no-record `
+python -m mabench.run --split test --systems single baseline improved improved-no-A improved-no-B `
   --budgets <B1> <B2> <B3> --exp results/final --model <MODEL> --usd-in <IN> --usd-out <OUT> --usd-cap <CAP> --paid `
   --docker "wsl -d Ubuntu-20.04 --exec docker"
 
@@ -107,7 +113,7 @@ Resolved rates are compared on the same issues with exact McNemar tests, token u
 | Problem | Fix |
 |---|---|
 | `paid calls are locked` | Intended until the credit is confirmed |
-| `refusing project` | Only the configured class project is allowed |
+| `refusing project` | Set `MABENCH_PROJECT` to the one GCP project paid runs may bill |
 | `gcloud` reauthentication error | `$env:CLOUDSDK_ACTIVE_CONFIG_NAME="genai-final"; gcloud auth login` |
 | Vertex HTTP 404 | The model is unavailable in that project or location |
 | Docker commands fail on Windows | Use `--exec` in the WSL command so quoting is preserved |

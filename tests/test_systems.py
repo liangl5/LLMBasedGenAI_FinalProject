@@ -36,10 +36,10 @@ def failing_tester():
     return LLMResponse(tool_calls=[ToolCall("finish", {"summary": HANDOFF, "passed": False})])
 
 
-def test_fix_loop_limit_stops_improved_team(tmp_path):
+def test_fix_loop_limit_stops_simple_team(tmp_path):
     steps = [call("finish", summary=HANDOFF), FIX, call("finish", summary=HANDOFF), failing_tester(),
              call("finish", summary=HANDOFF), failing_tester()]
-    result, _ = execute(tmp_path, "improved", steps)
+    result, _ = execute(tmp_path, "simple", steps)
     assert (result["stop"], result["fix_loops"]) == ("fix_loop_limit", 2)
 
 
@@ -65,7 +65,7 @@ def test_reply_without_tool_call_is_nudged(tmp_path):
 
 
 def test_structured_handoff_reaches_next_agent(tmp_path):
-    _, trace = execute(tmp_path, "improved", script("improved"))
+    _, trace = execute(tmp_path, "simple", script("simple"))
     first = next(e for e in trace.events if e["kind"] == "handoff")
     assert json.loads(first["content"])["relevant_files"] == ["calc.py"]
 

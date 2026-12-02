@@ -1,25 +1,35 @@
 """Experiment configuration. Everything except `Flags` is shared by all systems."""
-from dataclasses import dataclass
+import os
+from dataclasses import asdict, dataclass
 
-ALLOWED_PROJECT = "fresh-booster-489119-q5"
+PROJECT_ENV = "MABENCH_PROJECT"
 GCLOUD_CONFIG = "genai-final"
 CREDIT_CONFIRMED_ENV = "MABENCH_CREDIT_CONFIRMED"
 
 
+def allowed_project():
+    """The single GCP project paid runs may bill, set per machine so credentials never live in the repo."""
+    return os.environ.get(PROJECT_ENV) or None
+
+
 @dataclass(frozen=True)
 class Flags:
+    # The original simple candidates from the proposal.
     structured_handoff: bool = False
     shared_record: bool = False
     fix_loop_limit: bool = False
+    # Our improvements. A: a persistent case file. B: verified tests and escalation back to the Architect.
+    case_file: bool = False
+    escalate: bool = False
 
 
 SYSTEMS = {
     "single": Flags(),
     "baseline": Flags(),
-    "improved": Flags(True, True, True),
-    "improved-no-handoff": Flags(False, True, True),
-    "improved-no-record": Flags(True, False, True),
-    "improved-no-limit": Flags(True, True, False),
+    "improved": Flags(case_file=True, escalate=True),
+    "improved-no-A": Flags(escalate=True),
+    "improved-no-B": Flags(case_file=True),
+    "simple": Flags(structured_handoff=True, shared_record=True, fix_loop_limit=True),
 }
 
 
@@ -31,7 +41,10 @@ class RunConfig:
     max_steps: int = 80
     temperature: float = 0.0
     max_output_tokens: int = 4096
-    max_fix_loops: int = 2
+    max_fix_loops: int = 2          # simple: stop after this many failed test rounds
+    escalate_after: int = 2         # B: failed rounds before the Architect re-diagnoses
+    max_rediagnoses: int = 1        # B: re-diagnoses allowed before the team stops
+    case_file_chars: int = 6000     # A: cap on the rendered case file
     compact_at_chars: int = 120_000
 
     def __post_init__(self):
@@ -43,3 +56,6 @@ class RunConfig:
     @property
     def flags(self) -> Flags:
         return SYSTEMS[self.system]
+
+    def flags_dict(self) -> dict:
+        return asdict(self.flags)

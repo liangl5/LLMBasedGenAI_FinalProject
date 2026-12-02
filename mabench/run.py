@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .budget import Ledger, SpendCapReached, SpendGuard
 from .config import SYSTEMS, RunConfig
+from .provenance import git_state
 from .systems import run_system
 from .trace import Trace
 
@@ -106,6 +107,9 @@ def main():
         return
     if a.model == "unset" or a.usd_cap <= 0 or a.usd_in <= 0 or a.usd_out <= 0:
         p.error("--paid requires --model, --usd-cap, --usd-in, and --usd-out")
+    state = git_state()
+    if not state["git_commit"] or state["git_dirty"]:
+        p.error("paid runs need a clean git checkout so every result maps to a commit; commit or stash changes first")
 
     from .llm import VertexLLM
     from .sandbox import DockerSandbox

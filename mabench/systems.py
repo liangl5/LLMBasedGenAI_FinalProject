@@ -7,37 +7,195 @@ from langgraph.graph import END, START, StateGraph
 
 from .agent import Context, run_agent
 from .budget import BudgetExceeded
+from .provenance import provenance
+from .sandbox import SCRATCH
+from .tools import is_scratch, truncate
 
 HANDOFF_KEYS = ("root_cause", "relevant_files", "tests_run", "observed_failures")
-BASE = "You are working in a Python repository to fix the reported issue. Use the tools. Call finish when done."
+BASE = ("You are working in a Python repository to fix the reported issue. Use the tools. Call finish when done."
+        " In the Django repository, run tests from the repository root with"
+        " ./tests/runtests.py --settings=test_sqlite --parallel 1 <test labels>,"
+        " for example ./tests/runtests.py --settings=test_sqlite --parallel 1 forms_tests.tests.test_forms."
+        " Do not use pytest for Django."
+        f" Put throwaway files such as bug reproduction scripts under {SCRATCH}/; they are never part of the submitted patch.")
 SINGLE = BASE + " Locate the cause, edit the source, verify with tests, then finish."
-ARCHITECT = BASE + " You are the Architect: find the root cause and describe the fix. Do not edit files."
+ARCHITECT = (BASE + " You are the Architect: find the root cause and describe the fix."
+             f" Do not edit source files; you may only write files under {SCRATCH}/, for example a script that reproduces the bug.")
 CODER = BASE + " You are the Coder: implement the fix in source files. Do not modify tests."
-TESTER = BASE + " You are the Tester: run relevant tests. Do not edit files. Call finish with passed=true only if the fix works."
+TESTER = (BASE + " You are the Tester: check whether the fix works by running relevant tests and, where useful,"
+          f" a reproduction script under {SCRATCH}/. Do not edit source files; you may only write files under {SCRATCH}/."
+          " Call finish with passed=true only if the fix works.")
 STRUCTURED = (" The finish summary must be a JSON object with keys root_cause (string), relevant_files (list), "
               "tests_run (list), and observed_failures (list).")
+
+# Task framing shared by every team system.
+ISSUE_HEADER = "Issue:\n"
+HANDOFF_HEADER = "Handoff from previous agent:\n"
+RECORD_HEADER = "Completed work so far:\n"
+
+# Improvement A: a persistent case file owned by the framework.
+CASE_ALL = (" A shared case file in your task records the current root cause, files already inspected, and every"
+            " previous fix attempt with its test output. Trust it, and avoid re-reading files unless you need details.")
+CASE_ARCHITECT = (' Finish with a JSON object: {"root_cause": string, "relevant_files": [paths],'
+                  ' "findings": [{"file": path, "note": string}]}. Your root cause is kept for every later agent.')
+
+# Improvement B: verified tests and escalation back to the Architect.
+ESCALATE_TESTER = (f" You must run a reproduction script under {SCRATCH}/ before you finish. If none exists, write one"
+                   " that exits with a non-zero code while the bug is present and with code 0 once it is fixed."
+                   " passed=true is accepted only if your last run of such a script exits with code 0.")
+REDIAGNOSE = ("Fix attempts based on the current root cause failed repeatedly. Re-examine the issue and the recorded"
+              " failures. Keep the root cause only if you still believe it; otherwise replace it with a better one.")
+
+
+def prompts_for(cfg) -> dict:
+    """Exactly the prompt texts a system can show the model, so prompt_version changes only when they do."""
+    if cfg.system == "single":
+        return {"single": SINGLE, "issue": ISSUE_HEADER}
+    f = cfg.flags
+    out = {"architect": ARCHITECT, "coder": CODER, "tester": TESTER, "issue": ISSUE_HEADER, "handoff": HANDOFF_HEADER}
+    if f.structured_handoff:
+        out["structured"] = STRUCTURED
+    if f.shared_record:
+        out["record"] = RECORD_HEADER
+    if f.case_file:
+        out.update(case_all=CASE_ALL, case_architect=CASE_ARCHITECT)
+    if f.escalate:
+        out.update(escalate_tester=ESCALATE_TESTER, rediagnose=REDIAGNOSE)
+    return out
 
 
 class TeamState(TypedDict, total=False):
     issue: str
     handoff: str
     record: list
+    case: dict
     fix_loops: int
+    failed_since_diagnosis: int
+    rediagnoses: int
+    next: str
     passed: bool
     stop: str
 
 
-def parse_handoff(text: str) -> dict:
-    """Keep the schema fields; a malformed reply survives as notes instead of being lost."""
+def _json_object(text: str):
     body = text.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
     try:
         data = json.loads(body)
     except json.JSONDecodeError:
-        return {"notes": text}
-    if not isinstance(data, dict):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def parse_handoff(text: str) -> dict:
+    """Keep the schema fields; a malformed reply survives as notes instead of being lost."""
+    data = _json_object(text)
+    if data is None:
         return {"notes": text}
     return {k: data[k] for k in HANDOFF_KEYS if k in data} or {"notes": text}
 
+
+# ---- Improvement A: case file -------------------------------------------------------------------
+
+def new_case() -> dict:
+    return {"root_cause": "", "rejected_root_causes": [], "inspected": {}, "attempts": []}
+
+
+def record_architect(case: dict, summary: str, reads: list) -> dict:
+    """Only the Architect sets the root cause; an empty or unusable reply never erases the current one."""
+    case = json.loads(json.dumps(case))
+    parsed = _json_object(summary)
+    data = parsed or {}
+    root = str(data.get("root_cause") or "" if parsed is not None else summary).strip()
+    if root and root != case["root_cause"]:
+        if case["root_cause"]:
+            case["rejected_root_causes"].append(case["root_cause"])
+        case["root_cause"] = truncate(root, 1500)
+    for path in reads:
+        case["inspected"].setdefault(str(path), "")
+    for f in data.get("findings") or []:
+        if isinstance(f, dict) and f.get("file"):
+            case["inspected"][str(f["file"])] = truncate(str(f.get("note", "")), 200)
+    for path in data.get("relevant_files") or []:
+        case["inspected"].setdefault(str(path), "")
+    return case
+
+
+def record_coder(case: dict, summary: str, edited: list, reads: list) -> dict:
+    case = json.loads(json.dumps(case))
+    for path in reads:
+        case["inspected"].setdefault(str(path), "")
+    case["attempts"].append({"round": len(case["attempts"]) + 1, "edited": sorted(set(map(str, edited))),
+                             "coder_note": truncate(summary, 500), "tests": [], "verdict": "untested"})
+    return case
+
+
+def record_tester(case: dict, summary: str, command_results: list, verdict: str) -> dict:
+    case = json.loads(json.dumps(case))
+    if not case["attempts"]:
+        case["attempts"].append({"round": 1, "edited": [], "coder_note": "", "tests": [], "verdict": "untested"})
+    last = case["attempts"][-1]
+    last["tests"] = [{"command": truncate(c["command"], 200), "exit": c["exit"], "tail": c["tail"]}
+                     for c in command_results[-3:]]
+    last["tester_note"] = truncate(summary, 500)
+    last["verdict"] = verdict
+    return case
+
+
+def _attempt_lines(a: dict, detailed: bool) -> list:
+    head = f"Attempt {a['round']}: edited {a['edited'] or 'nothing'}; verdict {a['verdict']}"
+    if not detailed:
+        return [head]
+    lines = [head]
+    if a.get("coder_note"):
+        lines.append(f"  Coder: {truncate(a['coder_note'], 300)}")
+    for t in a.get("tests", []):
+        lines.append(f"  $ {t['command']}  -> exit {t['exit']}")
+        if t["tail"]:
+            lines.append("    " + t["tail"][-800:].replace("\n", "\n    "))
+    if a.get("tester_note"):
+        lines.append(f"  Tester: {truncate(a['tester_note'], 300)}")
+    return lines
+
+
+def render_case(case: dict, limit: int) -> str:
+    """Priority when space runs out: root cause, then the latest attempt, then older attempts, then file lists."""
+    head = ["=== Case file ===", f"Root cause (Architect): {case['root_cause'] or 'not established yet'}"]
+    if case["rejected_root_causes"]:
+        head.append("Rejected root causes: " + " | ".join(truncate(r, 200) for r in case["rejected_root_causes"]))
+    files = list(case["inspected"].items())
+    if files:
+        head.append("Files inspected: " + "; ".join(f"{p} ({n})" if n else p for p, n in files[:30]))
+    attempts = case["attempts"]
+    blocks = [_attempt_lines(a, i >= len(attempts) - 2) for i, a in enumerate(attempts)]
+    omitted = 0
+
+    def build():
+        note = [f"({omitted} earlier attempts omitted)"] if omitted else []
+        return "\n".join(head + note + [line for b in blocks for line in b])
+
+    text = build()
+    while len(text) > limit and len(blocks) > 2:
+        blocks.pop(0)
+        omitted += 1
+        text = build()
+    if len(text) > limit and len(blocks) == 2:
+        blocks[0] = _attempt_lines(attempts[-2], False)
+        text = build()
+    if len(text) > limit and files:
+        head[-1] = "Files inspected: " + "; ".join(p for p, _ in files[:30])
+        text = build()
+    return text[:limit]  # the root cause sits at the top, so a hard cut never removes it
+
+
+# ---- Improvement B: verified pass ---------------------------------------------------------------
+
+def verified_pass(command_results: list) -> bool:
+    """passed=true counts only if the Tester's last scratch-script run exited 0."""
+    runs = [c for c in command_results if SCRATCH in c["command"]]
+    return bool(runs) and runs[-1]["exit"] == 0
+
+
+# ---- graphs -------------------------------------------------------------------------------------
 
 def _guarded(fn):
     def node(state):
@@ -50,7 +208,7 @@ def _guarded(fn):
 
 def _single_graph(ctx):
     def agent(state):
-        run_agent(ctx, "single", SINGLE, f"Issue:\n{state['issue']}", use_compaction=True)
+        run_agent(ctx, "single", SINGLE, ISSUE_HEADER + state["issue"], use_compaction=True)
         return {"stop": "finished"}
 
     g = StateGraph(TeamState)
@@ -61,42 +219,84 @@ def _single_graph(ctx):
 
 
 def _team_graph(ctx):
-    flags = ctx.cfg.flags
+    cfg, flags = ctx.cfg, ctx.cfg.flags
     suffix = STRUCTURED if flags.structured_handoff else ""
+    if flags.case_file:
+        suffix += CASE_ALL
 
-    def task(state):
-        parts = [f"Issue:\n{state['issue']}"]
+    def task(state, extra=""):
+        parts = [ISSUE_HEADER + state["issue"]]
+        if flags.case_file:
+            parts.append(render_case(state.get("case") or new_case(), cfg.case_file_chars))
         if state.get("handoff"):
-            parts.append(f"Handoff from previous agent:\n{state['handoff']}")
+            parts.append(HANDOFF_HEADER + state["handoff"])
         if flags.shared_record and state.get("record"):
-            parts.append("Completed work so far:\n" + "\n".join(state["record"]))
+            parts.append(RECORD_HEADER + "\n".join(state["record"]))
+        if extra:
+            parts.append(extra)
         return "\n\n".join(parts)
 
-    def step(state, role, system):
-        r = run_agent(ctx, role, system + suffix, task(state))
+    def step(state, role, system, extra=""):
+        before = ctx.sandbox.diff() if role in ("architect", "tester") else None
+        r = run_agent(ctx, role, system + suffix, task(state, extra))
+        if before is not None and ctx.sandbox.diff() != before:  # source changed through run_command
+            ctx.trace.emit("role_violation", role, via="run_command")
         handoff = json.dumps(parse_handoff(r.summary)) if flags.structured_handoff else r.summary
         ctx.trace.emit("handoff", role, chars=len(handoff), content=handoff[:2000])
         entry = f"{role}: edited {sorted(set(r.edited)) or 'nothing'}; ran {r.commands[-5:] or 'nothing'}"
         return r, {"handoff": handoff, "record": state.get("record", []) + [entry]}
 
+    def save_case(update, role, case):
+        update["case"] = case
+        ctx.trace.emit("case_file", role, root_cause=truncate(case["root_cause"], 500),
+                       attempts=len(case["attempts"]), inspected=len(case["inspected"]),
+                       rejected=len(case["rejected_root_causes"]))
+
     def architect(state):
-        return step(state, "architect", ARCHITECT)[1]
+        again = state.get("rediagnoses", 0) > 0 and state.get("failed_since_diagnosis", 0) == 0
+        system = ARCHITECT + (CASE_ARCHITECT if flags.case_file else "")
+        r, update = step(state, "architect", system, REDIAGNOSE if again else "")
+        if flags.case_file:
+            save_case(update, "architect", record_architect(state.get("case") or new_case(), r.summary, r.reads))
+        return update
 
     def coder(state):
-        return step(state, "coder", CODER)[1]
+        r, update = step(state, "coder", CODER)
+        if flags.case_file:
+            save_case(update, "coder", record_coder(state.get("case") or new_case(), r.summary, r.edited, r.reads))
+        return update
 
     def tester(state):
-        r, update = step(state, "tester", TESTER)
-        if r.passed:
+        system = TESTER + (ESCALATE_TESTER if flags.escalate else "")
+        r, update = step(state, "tester", system)
+        passed = r.passed
+        if passed and flags.escalate and not verified_pass(r.command_results):
+            passed = False
+            ctx.trace.emit("passed_rejected", "tester", reason="no passing reproduction script run")
+        if flags.case_file:
+            verdict = "passed" if passed else ("passed_rejected" if r.passed else "failed")
+            save_case(update, "tester", record_tester(state.get("case") or new_case(), r.summary,
+                                                      r.command_results, verdict))
+        if passed:
             return {**update, "passed": True, "stop": "finished"}
         loops = state.get("fix_loops", 0) + 1
-        update["fix_loops"] = loops
-        if flags.fix_loop_limit and loops >= ctx.cfg.max_fix_loops:
+        failed = state.get("failed_since_diagnosis", 0) + 1
+        update.update(fix_loops=loops, failed_since_diagnosis=failed, next="coder")
+        if flags.escalate and failed >= cfg.escalate_after:
+            if state.get("rediagnoses", 0) < cfg.max_rediagnoses:
+                update.update(next="architect", failed_since_diagnosis=0, rediagnoses=state.get("rediagnoses", 0) + 1)
+                ctx.trace.emit("escalate", "tester", after_failures=failed, rediagnosis=update["rediagnoses"])
+            else:
+                update["stop"] = "escalation_exhausted"
+        elif flags.fix_loop_limit and loops >= cfg.max_fix_loops:
             update["stop"] = "fix_loop_limit"
         return update
 
     def go_on(next_node):
         return lambda state: END if state.get("stop") else next_node
+
+    def after_tester(state):
+        return END if state.get("stop") else state.get("next", "coder")
 
     g = StateGraph(TeamState)
     for name, fn in (("architect", architect), ("coder", coder), ("tester", tester)):
@@ -104,15 +304,16 @@ def _team_graph(ctx):
     g.add_edge(START, "architect")
     g.add_conditional_edges("architect", go_on("coder"), ["coder", END])
     g.add_conditional_edges("coder", go_on("tester"), ["tester", END])
-    g.add_conditional_edges("tester", go_on("coder"), ["coder", END])
+    g.add_conditional_edges("tester", after_tester, ["coder", "architect", END])
     return g.compile()
 
 
 def run_system(cfg, issue: dict, llm, sandbox, trace, ledger) -> dict:
     ctx = Context(cfg, llm, sandbox, ledger, trace)
     graph = _single_graph(ctx) if cfg.system == "single" else _team_graph(ctx)
-    started = time.time()
-    trace.emit("start", "system", system=cfg.system, instance_id=issue["instance_id"], budget=cfg.token_budget)
+    started, origin = time.time(), provenance(cfg)
+    trace.emit("start", "system", system=cfg.system, instance_id=issue["instance_id"], budget=cfg.token_budget,
+               prompt_version=origin["prompt_version"], git_commit=origin["git_commit"])
     state = graph.invoke({"issue": issue["problem_statement"]},
                          {"recursion_limit": cfg.max_steps * 3 + 10})
     patch = sandbox.diff()  # always collected, so a budget stop still submits partial work
@@ -121,6 +322,7 @@ def run_system(cfg, issue: dict, llm, sandbox, trace, ledger) -> dict:
               "model": cfg.model, "stop": state.get("stop", "unknown"), "patch": patch,
               "tokens": ledger.used, "input_tokens": ledger.input_tokens, "output_tokens": ledger.output_tokens,
               "by_role": dict(ledger.by_role), "llm_calls": ledger.steps, "tool_calls": tool_calls,
-              "fix_loops": state.get("fix_loops", 0), "latency_s": round(time.time() - started, 3)}
+              "fix_loops": state.get("fix_loops", 0), "rediagnoses": state.get("rediagnoses", 0),
+              "latency_s": round(time.time() - started, 3), **origin}
     trace.emit("end", "system", stop=result["stop"], tokens=result["tokens"], patch_chars=len(patch))
     return result

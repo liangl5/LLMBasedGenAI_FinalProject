@@ -1,7 +1,10 @@
 """The one toolset every agent in every system receives."""
+from .sandbox import SCRATCH, repo_path
 
 MAX_TOOL_OUTPUT = 8000
 MAX_READ_LINES = 400
+WRITE_LIMITED_ROLES = ("architect", "tester")
+REFUSED = "ERROR: refused"
 
 
 def _schema(name, description, required=(), **props):
@@ -63,11 +66,21 @@ _HANDLERS = {"read_file": _read, "search": lambda s, pattern, path=".": s.search
              "edit_file": _edit, "run_command": _run}
 
 
-def execute_tool(sandbox, name: str, args: dict) -> str:
+def is_scratch(path) -> bool:
+    try:
+        norm = repo_path(str(path))
+    except ValueError:
+        return False
+    return norm == SCRATCH or norm.startswith(SCRATCH + "/")
+
+
+def execute_tool(sandbox, name: str, args: dict, role: str | None = None) -> str:
     """Tool failures go back to the model as text so one bad call cannot end a run."""
     handler = _HANDLERS.get(name)
     if handler is None:
         return f"ERROR: unknown tool {name}"
+    if name == "edit_file" and role in WRITE_LIMITED_ROLES and not is_scratch(args.get("path", "")):
+        return f"{REFUSED}: the {role} may only write files under {SCRATCH}/"
     try:
         return truncate(handler(sandbox, **args))
     except (TypeError, ValueError, OSError, UnicodeError) as e:

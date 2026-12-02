@@ -8,7 +8,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 
-from .config import ALLOWED_PROJECT, CREDIT_CONFIRMED_ENV, GCLOUD_CONFIG
+from .config import CREDIT_CONFIRMED_ENV, GCLOUD_CONFIG, PROJECT_ENV, allowed_project
 
 RETRYABLE = {429, 500, 502, 503, 504}
 MAX_ATTEMPTS = 6
@@ -89,11 +89,13 @@ def parse_gemini(data: dict) -> LLMResponse:
 
 
 class VertexLLM:
-    def __init__(self, model: str, project: str = ALLOWED_PROJECT, location: str = "global"):
-        if project != ALLOWED_PROJECT:
-            raise PermissionError(f"refusing project {project!r}; only {ALLOWED_PROJECT} is allowed")
+    def __init__(self, model: str, project: str | None = None, location: str = "global"):
         if os.environ.get(CREDIT_CONFIRMED_ENV) != "1":
             raise PermissionError(f"paid calls are locked; set {CREDIT_CONFIRMED_ENV}=1 once the credit is confirmed")
+        allowed = allowed_project()
+        project = project or allowed
+        if not allowed or project != allowed:
+            raise PermissionError(f"refusing project {project!r}; set {PROJECT_ENV} to the one project paid runs may use")
         self.url = (f"https://aiplatform.googleapis.com/v1/projects/{project}/locations/{location}"
                     f"/publishers/google/models/{model}:generateContent")
         self.project = project
