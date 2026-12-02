@@ -24,14 +24,19 @@ class Flags:
     # Budget-aware handoff: each role turn gets an enforced share of the remaining budget (chosen from the pilot
     # diagnosis, where the Architect never handed off in 10 of 11 failed baseline runs).
     role_budget: bool = False
+    # A+: the Architect names the exact lines to change and the framework copies them into the case file, so the
+    # Coder does not re-read what the Architect already read (90-98% of Coder reads in the handoff pilot).
+    code_anchors: bool = False
 
 
 SYSTEMS = {
     "single": Flags(),
     "baseline": Flags(),
-    "improved": Flags(case_file=True, escalate=True),
-    "improved-no-A": Flags(escalate=True),
-    "improved-no-B": Flags(case_file=True),
+    # Final improved team (decided 2026-12-02): handoff + A+ (case file with code anchors) + B (verified tests and
+    # escalation). The ablations drop one improvement each and keep the handoff, which the others build on.
+    "improved": Flags(role_budget=True, case_file=True, code_anchors=True, escalate=True),
+    "improved-no-A": Flags(role_budget=True, escalate=True),
+    "improved-no-B": Flags(role_budget=True, case_file=True, code_anchors=True),
     "simple": Flags(structured_handoff=True, shared_record=True, fix_loop_limit=True),
     "handoff": Flags(role_budget=True),
 }
@@ -49,6 +54,9 @@ class RunConfig:
     escalate_after: int = 2         # B: failed rounds before the Architect re-diagnoses
     max_rediagnoses: int = 1        # B: re-diagnoses allowed before the team stops
     case_file_chars: int = 6000     # A: cap on the rendered case file
+    max_anchors: int = 3            # A+: code locations copied into the case file
+    anchor_lines: int = 60          # A+: longest excerpt per location
+    anchor_chars: int = 9000        # A+: cap on all excerpts together
     # Handoff: target shares of the run's budget for architect, coder, tester. Each turn gets
     # share(role) / (share(role) + shares of the roles that can still follow it) of the tokens remaining,
     # so whatever a role leaves unused flows to the roles after it.

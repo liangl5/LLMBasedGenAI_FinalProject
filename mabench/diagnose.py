@@ -4,6 +4,7 @@ Failure categories are assigned by fixed rules on objective evidence (see FAILUR
 on who reads the traces. A human spot-checks a sample; see docs/diagnosis.md.
 """
 import argparse
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -49,7 +50,9 @@ def trace_metrics(events: list, gold_files=()) -> dict:
     first_source_edit = first_gold_edit = None
     last_handoff, last_role, coder_inputs = "", None, []
     forced = {"architect": 0, "coder": 0, "tester": 0}
-    wrap_ups = 0
+    wrap_ups = escalations = passed_rejected = 0
+    snapshots, coder_turn_edits, anchor_files = [], [], set()
+    architect_reads, coder_reads, coder_rereads = set(), 0, 0
     for e in events:
         kind, role = e["kind"], e["role"]
         if kind == "llm_request":
@@ -57,6 +60,7 @@ def trace_metrics(events: list, gold_files=()) -> dict:
             roles.add(role)
             if role == "coder" and last_role != "coder":
                 coder_inputs.append(last_handoff)   # what this Coder turn was handed
+                coder_turn_edits.append(set())
             last_role = role
         elif kind == "llm_response":
             used = e.get("used", used)
@@ -64,6 +68,14 @@ def trace_metrics(events: list, gold_files=()) -> dict:
             forced[role] = forced.get(role, 0) + 1
         elif kind == "wrap_up":
             wrap_ups += 1
+        elif kind == "escalate":
+            escalations += 1
+        elif kind == "passed_rejected":
+            passed_rejected += 1
+        elif kind == "patch_snapshot":
+            snapshots.append(e["digest"])
+        elif kind == "anchors":
+            anchor_files |= {a["file"] for a in e.get("anchors", [])}
         elif kind == "handoff":
             handoff_chars += e["chars"]
             last_handoff = e["content"]
@@ -75,9 +87,17 @@ def trace_metrics(events: list, gold_files=()) -> dict:
         elif kind == "tool":
             args = e["args"]
             path = args.get("path")
+            if e["tool"] == "read_file" and e["ok"]:
+                if role == "architect":
+                    architect_reads.add(path)
+                elif role == "coder":
+                    coder_reads += 1
+                    coder_rereads += path in architect_reads
             if e["tool"] == "edit_file" and e["ok"] and is_source(path):
                 if role == "coder":
                     coder_files.add(path)
+                    if coder_turn_edits:
+                        coder_turn_edits[-1].add(repo_path(path))
                 first_source_edit = used if first_source_edit is None else first_source_edit
                 if path in gold and first_gold_edit is None:
                     first_gold_edit = used
@@ -93,6 +113,9 @@ def trace_metrics(events: list, gold_files=()) -> dict:
                 else:
                     seen[key] = {role}
     team = "architect" in roles
+    planned = {repo_path(f) for f in architect_files | anchor_files if is_source(f)}
+    edit_turns = [t for t in coder_turn_edits if t]
+    empty_digest = hashlib.sha1(b"").hexdigest()[:12]
     # A hypothesis is "lost" when the Architect named files and the Coder edited none of them.
     lost = bool(architect_files and coder_files and not architect_files & coder_files)
     # Retained when the last Coder turn was handed text that still names a file the Architect named.
@@ -107,7 +130,17 @@ def trace_metrics(events: list, gold_files=()) -> dict:
             "root_cause_retained": retained, "coder_turns": len(coder_inputs) if team else None,
             "tokens_to_first_source_edit": first_source_edit, "tokens_to_first_gold_edit": first_gold_edit,
             "wrap_ups": wrap_ups, "forced_architect": forced["architect"], "forced_coder": forced["coder"],
-            "forced_tester": forced["tester"]}
+            "forced_tester": forced["tester"],
+            # Futile loops: a Tester round that saw the same patch as the round before (the Coder changed nothing).
+            "tester_rounds": len(snapshots),
+            "unchanged_patch_rounds": sum(a == b for a, b in zip(snapshots, snapshots[1:])),
+            "empty_patch_rounds": sum(d == empty_digest for d in snapshots),
+            "escalations": escalations, "passed_rejected": passed_rejected,
+            # Coder turns whose source edits touch none of the files the Architect named or anchored.
+            "coder_turns_off_plan": sum(not (t & planned) for t in edit_turns) if planned else None,
+            "coder_reads": coder_reads if team else None,
+            "coder_reread_share": round(coder_rereads / coder_reads, 3) if team and coder_reads else None,
+            "anchor_files": sorted(anchor_files)}
 
 
 def test_report(exp: Path, system: str, budget, instance_id: str):
@@ -160,11 +193,14 @@ def collect(exp, manifest="data/manifest.json") -> pd.DataFrame:
                "localization_recall": round(len(set(files) & set(g)) / len(g), 3) if g else None,
                **{f"tokens_{k}": v for k, v in (r.get("by_role") or {}).items()},
                **trace_metrics(trace, g)}
+        row["anchor_gold_hit"] = bool(set(row["anchor_files"]) & set(g)) if row["anchor_files"] and g else None
         if resolved is not None:
             row["resolved"] = iid in resolved.get(f"{r['system']}__{r['budget']}", set())
             row["claimed_done_unresolved"] = r["stop"] == "finished" and not row["resolved"]
             if row["tester_passed"] is not None:
                 row["tester_false_pass"] = row["tester_passed"] and not row["resolved"]
+                # The Tester never accepted a patch that the official tests accept (includes rejected passes).
+                row["tester_false_fail"] = bool(row["tester_reached"]) and not row["tester_passed"] and row["resolved"]
         report = test_report(exp, r["system"], r["budget"], iid)
         if report:
             status = report.get("tests_status", {})

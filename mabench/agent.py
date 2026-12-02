@@ -30,6 +30,7 @@ class AgentResult:
     edited: list = field(default_factory=list)
     commands: list = field(default_factory=list)
     reads: list = field(default_factory=list)             # files opened with read_file
+    read_ranges: list = field(default_factory=list)       # (path, start_line) of each successful read_file
     command_results: list = field(default_factory=list)   # {"command", "exit", "tail"} per run_command
     forced: bool = False                                  # handoff: turn ended by the framework, not by finish
 
@@ -153,6 +154,7 @@ def run_agent(ctx: Context, role: str, system: str, task: str, use_compaction: b
                 result.edited.append(c.args.get("path"))
             if c.name == "read_file" and ok:
                 result.reads.append(c.args.get("path"))
+                result.read_ranges.append((c.args.get("path"), c.args.get("start_line") or 1))
             if c.name == "run_command":
                 result.commands.append(c.args.get("command"))
                 if ok:

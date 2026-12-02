@@ -38,7 +38,7 @@ def test_result_has_provenance(tmp_path):
     result, trace, _ = execute(tmp_path, "improved", script("improved"))
     assert len(result["prompt_version"]) == 8
     assert result["flags"] == {"structured_handoff": False, "shared_record": False, "fix_loop_limit": False,
-                               "case_file": True, "escalate": True, "role_budget": False}
+                               "case_file": True, "escalate": True, "role_budget": True, "code_anchors": True}
     assert "git_commit" in result and "git_dirty" in result and result["started_at"]
     assert trace.events[0]["prompt_version"] == result["prompt_version"]
 

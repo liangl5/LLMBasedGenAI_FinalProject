@@ -1,5 +1,7 @@
 """The compared systems as LangGraph graphs. Only coordination differs between them."""
+import hashlib
 import json
+import re
 import time
 from typing import TypedDict
 
@@ -8,9 +10,10 @@ from langgraph.graph import END, START, StateGraph
 from .agent import WRAP_UP, Context, run_agent
 from .budget import BudgetExceeded
 from .provenance import provenance
-from .sandbox import SCRATCH
+from .sandbox import SCRATCH, repo_path
 from .tools import is_scratch, truncate
 
+_PATCH_FILE = re.compile(r"^diff --git a/(\S+) b/", re.M)
 HANDOFF_KEYS = ("root_cause", "relevant_files", "tests_run", "observed_failures")
 # Shared by every system: environment facts.
 COMMON = ("You are working in a Python repository to fix the reported issue. Use the tools. Call finish when done."
@@ -60,6 +63,13 @@ CASE_ALL = (" A shared case file in your task records the current root cause, fi
             " previous fix attempt with its test output. Trust it, and avoid re-reading files unless you need details.")
 CASE_ARCHITECT = (' Finish with a JSON object: {"root_cause": string, "relevant_files": [paths],'
                   ' "findings": [{"file": path, "note": string}]}. Your root cause is kept for every later agent.')
+# Improvement A+: code anchors. The framework copies the anchored lines into every later task.
+CASE_ANCHORS = (' Also include "anchors": up to 3 objects {"file": path, "start_line": int, "end_line": int}, each'
+                " marking code the Coder must change; the framework copies those lines into the case file for the"
+                " Coder.")
+ANCHORS_ALL = (" Code excerpts below the case file are copied from the repository at the start of your turn, with"
+               " line numbers; use them instead of reading those lines again.")
+EXCERPTS_HEADER = "=== Code excerpts (current repository) ==="
 
 # Improvement B: verified tests and escalation back to the Architect.
 ESCALATE_TESTER = (f" You must run a reproduction script under {SCRATCH}/ before you finish. If none exists, write one"
@@ -81,6 +91,9 @@ def prompts_for(cfg) -> dict:
         out["record"] = RECORD_HEADER
     if f.case_file:
         out.update(case_all=CASE_ALL, case_architect=CASE_ARCHITECT)
+    if f.code_anchors:
+        out.update(case_anchors=CASE_ANCHORS, anchors_all=ANCHORS_ALL, excerpts=EXCERPTS_HEADER,
+                   anchor_limits=repr((cfg.max_anchors, cfg.anchor_lines, cfg.anchor_chars)))
     if f.escalate:
         out.update(escalate_tester=ESCALATE_TESTER, rediagnose=REDIAGNOSE)
     if f.role_budget:
@@ -132,14 +145,74 @@ def parse_handoff(text: str) -> dict:
 # ---- Improvement A: case file -------------------------------------------------------------------
 
 def new_case() -> dict:
-    return {"root_cause": "", "rejected_root_causes": [], "inspected": {}, "attempts": []}
+    return {"root_cause": "", "rejected_root_causes": [], "inspected": {}, "attempts": [], "anchors": []}
 
 
-def record_architect(case: dict, summary: str, reads: list) -> dict:
-    """Only the Architect sets the root cause; an empty or unusable reply never erases the current one."""
+def _anchor_file(path) -> str | None:
+    """A repository source file an anchor may point to (not scratch, not tests/), normalized."""
+    try:
+        p = repo_path(str(path or ""))
+    except ValueError:
+        return None
+    if p in ("", ".") or is_scratch(p) or p == "tests" or p.startswith("tests/"):
+        return None
+    return p
+
+
+def _as_line(value) -> int | None:
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        return None
+    return n if n >= 1 else None
+
+
+def parse_anchors(raw, max_anchors: int, max_lines: int) -> list:
+    """Anchors the Architect named, cleaned: source files only, at most `max_lines` lines each, no duplicates."""
+    out = []
+    for a in raw if isinstance(raw, list) else []:
+        if not isinstance(a, dict):
+            continue
+        path, start = _anchor_file(a.get("file")), _as_line(a.get("start_line"))
+        if path is None or start is None:
+            continue
+        end = _as_line(a.get("end_line")) or start
+        end = min(max(end, start), start + max_lines - 1)
+        anchor = {"file": path, "start_line": start, "end_line": end, "source": "architect"}
+        if all((x["file"], x["start_line"]) != (path, start) for x in out):
+            out.append(anchor)
+        if len(out) == max_anchors:
+            break
+    return out
+
+
+def anchors_from_reads(read_ranges, max_anchors: int, max_lines: int) -> list:
+    """Fallback when the Architect named no anchors (e.g. a forced handoff): its last distinct source reads."""
+    out = []
+    for path, start in reversed(list(read_ranges or [])):
+        path, start = _anchor_file(path), _as_line(start) or 1
+        if path is None or any((x["file"], x["start_line"]) == (path, start) for x in out):
+            continue
+        out.append({"file": path, "start_line": start, "end_line": start + max_lines - 1, "source": "reads"})
+        if len(out) == max_anchors:
+            break
+    return out[::-1]
+
+
+def record_architect(case: dict, summary: str, reads: list, read_ranges=(), anchor_limits=None) -> dict:
+    """Only the Architect sets the root cause; an empty or unusable reply never erases the current one.
+
+    `anchor_limits` = (max_anchors, max_lines) turns on A+: the anchors are replaced on every Architect turn, by the
+    ones it named or, if it named none, by its last reads.
+    """
     case = json.loads(json.dumps(case))
+    case.setdefault("anchors", [])
     parsed = _json_object(summary)
     data = parsed or {}
+    if anchor_limits:
+        named = parse_anchors(data.get("anchors"), *anchor_limits)
+        fallback = anchors_from_reads(read_ranges, *anchor_limits)
+        case["anchors"] = named or fallback or case["anchors"]
     root = str(data.get("root_cause") or "" if parsed is not None else summary).strip()
     if root and root != case["root_cause"]:
         if case["root_cause"]:
@@ -222,6 +295,28 @@ def render_case(case: dict, limit: int) -> str:
     return text[:limit]  # the root cause sits at the top, so a hard cut never removes it
 
 
+def render_excerpts(anchors: list, sandbox, limit: int) -> str:
+    """A+: the anchored lines as they are in the repository now, numbered like read_file output."""
+    if not anchors:
+        return ""
+    share = max(limit // len(anchors), 200)
+    parts = [EXCERPTS_HEADER]
+    for a in anchors:
+        try:
+            lines = sandbox.read(a["file"]).splitlines()
+        except Exception:  # deleted or unreadable: say so rather than fail the run
+            parts.append(f"--- {a['file']} (not readable now) ---")
+            continue
+        end = min(a["end_line"], len(lines))
+        body = "\n".join(f"{n}: {lines[n - 1]}" for n in range(a["start_line"], end + 1))
+        parts.append(truncate(f"--- {a['file']} lines {a['start_line']}-{end} of {len(lines)} ---\n{body}", share))
+    return "\n".join(parts)[:limit]
+
+
+def patch_digest(patch: str) -> str:
+    return hashlib.sha1((patch or "").encode()).hexdigest()[:12]
+
+
 # ---- Improvement B: verified pass ---------------------------------------------------------------
 
 def verified_pass(command_results: list) -> bool:
@@ -258,11 +353,17 @@ def _team_graph(ctx):
     suffix = STRUCTURED if flags.structured_handoff else ""
     if flags.case_file:
         suffix += CASE_ALL
+    if flags.code_anchors:
+        suffix += ANCHORS_ALL
 
     def task(state, extra=""):
         parts = [ISSUE_HEADER + state["issue"]]
         if flags.case_file:
             parts.append(render_case(state.get("case") or new_case(), cfg.case_file_chars))
+        if flags.code_anchors:
+            excerpts = render_excerpts((state.get("case") or {}).get("anchors", []), ctx.sandbox, cfg.anchor_chars)
+            if excerpts:
+                parts.append(excerpts)
         if state.get("handoff"):
             parts.append(HANDOFF_HEADER + state["handoff"])
         if flags.shared_record and state.get("record"):
@@ -273,6 +374,9 @@ def _team_graph(ctx):
 
     def step(state, role, system, extra=""):
         before = ctx.sandbox.diff() if role in ("architect", "tester") else None
+        if role == "tester":  # diagnosis only: lets us see rounds in which the Coder changed nothing
+            ctx.trace.emit("patch_snapshot", role, chars=len(before), digest=patch_digest(before),
+                           files=sorted(set(_PATCH_FILE.findall(before))))
         limit = None
         if flags.role_budget:
             limit = turn_allowance(cfg, role, ctx.ledger.remaining)
@@ -293,10 +397,15 @@ def _team_graph(ctx):
 
     def architect(state):
         again = state.get("rediagnoses", 0) > 0 and state.get("failed_since_diagnosis", 0) == 0
-        system = ARCHITECT + (CASE_ARCHITECT if flags.case_file else "")
+        system = ARCHITECT + (CASE_ARCHITECT if flags.case_file else "") + (CASE_ANCHORS if flags.code_anchors else "")
         r, update = step(state, "architect", system, REDIAGNOSE if again else "")
         if flags.case_file:
-            save_case(update, "architect", record_architect(state.get("case") or new_case(), r.summary, r.reads))
+            limits = (cfg.max_anchors, cfg.anchor_lines) if flags.code_anchors else None
+            case = record_architect(state.get("case") or new_case(), r.summary, r.reads, r.read_ranges, limits)
+            save_case(update, "architect", case)
+            if flags.code_anchors:
+                ctx.trace.emit("anchors", "architect", anchors=case["anchors"],
+                               source=sorted({a["source"] for a in case["anchors"]}))
         return update
 
     def coder(state):

@@ -202,3 +202,32 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
     modes of multi-agent systems in the literature. Ablations will show whether A+ and B help at each budget.
 - Spend so far: $32.23 by our tracker (GCP credit page showed $8.36 used, likely billing lag or the 50% promotion;
   recheck on 12/3).
+
+## 2026-12-03 A+ and the final improved team (no paid runs)
+- Why: in pilot3 every unresolved `handoff` run was multi-file and the Coder spent its turns re-reading files the
+  Architect had already read (90% of its reads), then was forced out without editing.
+- A+ design (`code_anchors` flag, on top of the case file):
+  - The Architect's finish JSON may include `anchors`: up to 3 `{file, start_line, end_line}`. The framework keeps
+    source files only (not scratch, not `tests/`), clamps each to 60 lines, and drops duplicates.
+  - If the Architect names none (for example a forced handoff, which is not JSON), its last 3 distinct source reads
+    become the anchors (`source: reads`), so a forced handoff still passes code context on.
+  - Each later task shows the anchored lines **as they are in the repository at the start of that turn**, numbered
+    like `read_file` output, capped at 9000 characters in total. A second Coder round therefore sees its own earlier
+    edit, not stale code.
+- Final composition (`mabench/config.py`): `improved` = handoff + A + A+ + B. Ablations keep the handoff:
+  `improved-no-A` = handoff + B, `improved-no-B` = handoff + A + A+. The earlier `improved` (A + B without handoff)
+  was never run on paid data, so nothing is invalidated.
+- Diagnosis additions (trace only, no prompt change, so `single`/`baseline`/`handoff` prompt versions are unchanged):
+  - `patch_snapshot` event before every Tester turn (patch size, hash, files) → `tester_rounds`,
+    `unchanged_patch_rounds` (futile loop: the Coder changed nothing), `empty_patch_rounds`.
+  - `anchors` event → `anchor_files`, `anchor_gold_hit` (an anchor names a reference-fix file).
+  - `escalations`, `passed_rejected`, `coder_reads`, `coder_reread_share` (Coder reads of files the Architect read),
+    `coder_turns_off_plan` (Coder turns whose edits touch no file the Architect named or anchored).
+  - `tester_false_fail`: the Tester never accepted a patch that the official tests resolve (seen in 3 pilot3 runs).
+- Prompt versions: single `ae749257`, baseline `ffc357b6`, handoff `75fe7450` (unchanged, pinned by tests);
+  improved `81ade0d0`, improved-no-A `a1b927dc`, improved-no-B `2aad4963`.
+- Tests: 98 passed, 1 skipped. New `tests/test_anchors.py` covers anchor cleaning, the read fallback, excerpts that
+  follow the current code across rounds, a Coder fixing the bug from the excerpt without any `read_file`, and the new
+  metrics.
+- Next: dev validation of `improved` at 400k (14 runs, about $8), compared with pilot3 on the new metrics.
+
