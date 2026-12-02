@@ -17,7 +17,11 @@ BASE = ("You are working in a Python repository to fix the reported issue. Use t
         " ./tests/runtests.py --settings=test_sqlite --parallel 1 <test labels>,"
         " for example ./tests/runtests.py --settings=test_sqlite --parallel 1 forms_tests.tests.test_forms."
         " Do not use pytest for Django."
-        f" Put throwaway files such as bug reproduction scripts under {SCRATCH}/; they are never part of the submitted patch.")
+        f" Put throwaway files such as bug reproduction scripts and any new tests under {SCRATCH}/; files there and"
+        " changes under tests/ are never part of the submitted patch, so fix the bug in the source code."
+        " Work economically, because every token you read or write counts against a fixed budget: search before"
+        " reading, read only the lines you need, do not re-read files you have already seen, and edit the source as"
+        " soon as you understand the cause, then run the most relevant tests.")
 SINGLE = BASE + " Locate the cause, edit the source, verify with tests, then finish."
 ARCHITECT = (BASE + " You are the Architect: find the root cause and describe the fix."
              f" Do not edit source files; you may only write files under {SCRATCH}/, for example a script that reproduces the bug.")

@@ -97,8 +97,9 @@ def test_scratch_and_bytecode_never_reach_the_patch(tmp_path):
 def test_every_call_shows_the_same_budget_line(tmp_path):
     for system in ("single", "baseline"):
         _, _, llm = execute(tmp_path / system, system, script(system), RecordingLLM)
-        assert all("[budget]" in m[0]["content"] and "of 20000 tokens" in m[0]["content"] for m in llm.seen)
-        assert "0 of 20000" in llm.seen[0][0]["content"]
+        assert all("[budget]" in m[-1]["content"] and "of 20000 tokens" in m[-1]["content"] for m in llm.seen)
+        assert all("[budget]" not in m[0]["content"] for m in llm.seen), "system prompt must stay cacheable"
+        assert "0 of 20000" in llm.seen[0][-1]["content"]
 
 
 def test_out_of_role_edits_are_refused_and_traced(tmp_path):
@@ -129,3 +130,22 @@ def test_same_second_same_size_edit_is_never_hidden_by_bytecode(tmp_path):
     os.utime(repo / "calc.py", ns=(stat.st_atime_ns, stat.st_mtime_ns))  # same mtime and size as before
     assert box.run(run)[1].strip() == "5"
     assert not list(repo.rglob("*.pyc"))
+
+
+def test_prefix_stays_identical_between_calls_for_caching(tmp_path):
+    """With masking off, only the newest message may differ between consecutive calls."""
+    cfg = RunConfig("single", 20_000, "scripted", keep_tool_outputs=100)
+    llm = RecordingLLM(script("single"))
+    run_system(cfg, ISSUE, llm, LocalSandbox(make_repo(tmp_path / "repo")), Trace(), Ledger(20_000, cfg.max_steps))
+    assert len(llm.seen) >= 4
+    for before, after in zip(llm.seen, llm.seen[1:]):
+        assert [m["content"] for m in before[:-1]] == [m["content"] for m in after[:len(before) - 1]]
+
+
+def test_edits_under_tests_dir_are_not_submitted(tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    box = LocalSandbox(repo)
+    box.write("tests/test_new.py", "def test_x():\n    pass\n")
+    execute_tool(box, "edit_file", {"path": "calc.py", "old_text": "return a - b", "new_text": "return a + b"})
+    patch = box.diff()
+    assert "calc.py" in patch and "tests/test_new.py" not in patch

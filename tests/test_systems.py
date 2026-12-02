@@ -53,7 +53,7 @@ def test_baseline_has_no_fix_loop_limit(tmp_path):
 
 def test_budget_stop_keeps_partial_patch(tmp_path):
     steps = [FIX] + [call("read_file", path="calc.py")] * 50
-    result, _ = execute(tmp_path, "single", steps, budget=300)
+    result, _ = execute(tmp_path, "single", steps, budget=800)
     assert result["stop"] == "token_budget"
     assert "+    return a + b" in result["patch"]
 

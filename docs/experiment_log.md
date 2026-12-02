@@ -82,3 +82,22 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
     rule blocked a valid second smoke run.
 - Prompt versions after this change: single `502b2969`, baseline `d182b439`, improved `0503a54e`, improved-no-A `37228f0f`, improved-no-B `266ae478`, simple `5fcaded8`. These replace the earlier values; no pilot had run yet.
 - Check: 72 passed, 1 skipped (5 new tests in `tests/test_cost_control.py`).
+
+## 2026-12-01 Second smoke test (400k budget, masking on)
+- `single` with `gemini-3.8-flash`, same 2 dev issues: 41 and 37 LLM calls (was 14 and 16), per-call input stayed
+  between 5k and 23k tokens, so masking works. Both still stopped at `token_budget`. Cost $1.39.
+- django__django-15563: after 27 steps of reading, the agent wrote a new test in `tests/model_inheritance/tests.py` and
+  never edited source code. That patch cannot resolve the issue and would collide with SWE-bench's own test patch.
+- django__django-16100 (a one-decorator fix): the agent re-read the same regions of `options.py` several times and
+  spent many steps on `git log`, and ran out of budget before editing.
+- `cachedContentTokenCount` was 0 on every call: the budget line sat in the system prompt and changed every call, so
+  no prefix was ever identical.
+- Changes, identical for every system:
+  - The budget line moves to the end of the newest message; everything before it is byte-identical between calls.
+  - Shared prompt asks the agent to work economically (search before reading, read only what is needed, do not re-read,
+    edit the source once the cause is clear) and says new tests belong in `.mabench_scratch/`.
+  - The submitted patch excludes the repository's `tests/` directory, so agent test edits cannot collide with the
+    SWE-bench test patch.
+- Prompt versions: single `ae749257`, baseline `5ad34777`, improved `5dcb010c`, improved-no-A `3aede5fc`, improved-no-B `b4f9f0f6`, simple `2e637793`.
+- Check: 74 passed, 1 skipped.
+- Spend so far: $2.04 (smoke 1 $0.65, smoke 2 $1.39).

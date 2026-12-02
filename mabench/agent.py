@@ -64,9 +64,14 @@ def _chars(messages) -> int:
 
 
 def _with_budget(ctx, messages):
-    """Every system sees the same budget line, so budget awareness is not a team-only advantage."""
+    """Every system sees the same budget line, so budget awareness is not a team-only advantage.
+
+    The line goes at the end of the newest message: everything before it stays byte-identical between calls, which
+    is what Gemini's prompt cache needs.
+    """
     note = BUDGET_NOTE.format(used=ctx.ledger.used, limit=ctx.ledger.limit, remaining=ctx.ledger.remaining)
-    return [{**messages[0], "content": messages[0]["content"] + note}] + messages[1:]
+    last = messages[-1]
+    return messages[:-1] + [{**last, "content": (last.get("content") or "") + note}]
 
 
 def _complete(ctx, role, messages):

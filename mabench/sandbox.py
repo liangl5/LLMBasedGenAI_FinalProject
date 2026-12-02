@@ -13,8 +13,9 @@ ACTIVATE = "source /opt/miniconda3/bin/activate testbed"
 NO_BYTECODE = {"PYTHONDONTWRITEBYTECODE": "1"}
 MAX_SEARCH_HITS = 100
 SCRATCH = ".mabench_scratch"
-# Scratch files and bytecode are never part of a submitted patch.
-DIFF = ("git add -N . && git diff HEAD -- . ':(exclude).mabench_scratch' "
+# Scratch files, bytecode, and edits to the repository's tests/ directory are never part of a submitted patch:
+# SWE-bench applies its own test patch afterwards, and agent edits to the same test files would conflict with it.
+DIFF = ("git add -N . && git diff HEAD -- . ':(exclude).mabench_scratch' ':(exclude)tests' "
         "':(exclude,glob)**/__pycache__/**' ':(exclude,glob)**/*.pyc'")
 
 
