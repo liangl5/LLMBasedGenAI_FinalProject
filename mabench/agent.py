@@ -8,6 +8,10 @@ NUDGE = "Continue by calling a tool. Call finish when your turn is done."
 BUDGET_NOTE = "\n\n[budget] This run has used {used} of {limit} tokens; {remaining} remain. Plan your work to fit."
 COMPACT_PROMPT = "Summarize this work log: root-cause beliefs, files inspected, edits, test results, next steps.\n"
 MASKED = "[output omitted to save budget: {note}. Call the tool again if you need it.]"
+WRAP_UP = ("\n\n[handoff] Your role's share of the team budget is used up. Call finish now with your best current"
+           " conclusions so the next team member can continue.")
+FORCED = ("[Forced handoff: the {role} used its budget share without calling finish.]\n"
+          "Last notes: {notes}\nFiles read: {reads}\nCommands run: {commands}")
 
 
 @dataclass
@@ -27,6 +31,7 @@ class AgentResult:
     commands: list = field(default_factory=list)
     reads: list = field(default_factory=list)             # files opened with read_file
     command_results: list = field(default_factory=list)   # {"command", "exit", "tail"} per run_command
+    forced: bool = False                                  # handoff: turn ended by the framework, not by finish
 
 
 def command_result(command: str, output: str) -> dict:
@@ -103,14 +108,34 @@ def compact(ctx, role, messages):
     return messages[:2] + [{"role": "user", "content": f"Summary of earlier work:\n{summary}"}] + messages[cut:]
 
 
-def run_agent(ctx: Context, role: str, system: str, task: str, use_compaction: bool = False) -> AgentResult:
+def _forced_summary(role, result, last_text) -> str:
+    return FORCED.format(role=role, notes=truncate(last_text or "none", 1500),
+                         reads=", ".join(dict.fromkeys(map(str, result.reads))) or "none",
+                         commands="; ".join(truncate(str(c), 120) for c in result.commands[-5:]) or "none")
+
+
+def run_agent(ctx: Context, role: str, system: str, task: str, use_compaction: bool = False,
+              turn_limit: int | None = None) -> AgentResult:
+    """`turn_limit` (handoff improvement only): tokens this turn may use. When reached, the agent is asked once to
+    finish; if its next reply still does not finish, the framework ends the turn with a summary of what it did."""
     messages = [{"role": "system", "content": system}, {"role": "user", "content": task}]
     result = AgentResult()
+    start, warned, last_text = ctx.ledger.used, False, ""
     while True:
+        if turn_limit is not None and ctx.ledger.used - start >= turn_limit:
+            if warned:
+                result.summary, result.forced = _forced_summary(role, result, last_text), True
+                ctx.trace.emit("forced_handoff", role, used=ctx.ledger.used - start, limit=turn_limit)
+                ctx.trace.emit("finish", role, summary=truncate(result.summary, 2000), passed=False, forced=True)
+                return result
+            warned = True
+            ctx.trace.emit("wrap_up", role, used=ctx.ledger.used - start, limit=turn_limit)
+            messages[-1] = {**messages[-1], "content": (messages[-1].get("content") or "") + WRAP_UP}
         if use_compaction:
             messages = compact(ctx, role, messages)
         r = _complete(ctx, role, mask_old_outputs(messages, ctx.cfg.keep_tool_outputs))
         messages.append({"role": "assistant", "content": r.text, "tool_calls": r.tool_calls, "raw": r.raw})
+        last_text = r.text or last_text
         if not r.tool_calls:
             messages.append({"role": "user", "content": NUDGE})
             continue

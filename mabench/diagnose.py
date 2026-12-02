@@ -48,6 +48,8 @@ def trace_metrics(events: list, gold_files=()) -> dict:
     used, roles, history_cmds, tester_passed = 0, set(), 0, False
     first_source_edit = first_gold_edit = None
     last_handoff, last_role, coder_inputs = "", None, []
+    forced = {"architect": 0, "coder": 0, "tester": 0}
+    wrap_ups = 0
     for e in events:
         kind, role = e["kind"], e["role"]
         if kind == "llm_request":
@@ -58,6 +60,10 @@ def trace_metrics(events: list, gold_files=()) -> dict:
             last_role = role
         elif kind == "llm_response":
             used = e.get("used", used)
+        elif kind == "forced_handoff":
+            forced[role] = forced.get(role, 0) + 1
+        elif kind == "wrap_up":
+            wrap_ups += 1
         elif kind == "handoff":
             handoff_chars += e["chars"]
             last_handoff = e["content"]
@@ -99,7 +105,9 @@ def trace_metrics(events: list, gold_files=()) -> dict:
             "history_commands": history_cmds, "coder_reached": "coder" in roles if team else None,
             "tester_reached": "tester" in roles if team else None, "tester_passed": tester_passed if team else None,
             "root_cause_retained": retained, "coder_turns": len(coder_inputs) if team else None,
-            "tokens_to_first_source_edit": first_source_edit, "tokens_to_first_gold_edit": first_gold_edit}
+            "tokens_to_first_source_edit": first_source_edit, "tokens_to_first_gold_edit": first_gold_edit,
+            "wrap_ups": wrap_ups, "forced_architect": forced["architect"], "forced_coder": forced["coder"],
+            "forced_tester": forced["tester"]}
 
 
 def test_report(exp: Path, system: str, budget, instance_id: str):

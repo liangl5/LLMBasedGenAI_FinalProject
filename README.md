@@ -10,6 +10,7 @@ Do multi-agent coding teams beat one strong agent when both get the **same token
 | `baseline` | Architect, Coder, and Tester with free-form handoffs |
 | `improved` | The team plus (A) a persistent case file and (B) verified tests with escalation back to the Architect |
 | `simple` | The team plus the proposal's simple candidates: structured handoffs, a shared work record, and a fix-loop limit |
+| `handoff` | The team with budget-aware handoff: each role turn gets an enforced share of the remaining budget (Architect 35%, Coder 35%, Tester 30%; unused tokens flow forward), is asked once to finish when it is used up, and is then handed off by the framework |
 
 Each improvement can be switched off for ablations (`improved-no-A`, `improved-no-B`).
 

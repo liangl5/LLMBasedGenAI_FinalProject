@@ -160,3 +160,23 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
 - Decision proposed: first improvement = budget-aware handoff (enforced per-role budget shares). `docs/diagnosis.md`
   updated to v2.
 - Spend so far: $24.02.
+
+## 2026-12-02 P5 Improvement 1: budget-aware handoff
+- Why: the v2 diagnosis (`docs/diagnosis.md`) shows the Architect never handing off in 10 of 11 failed baseline runs,
+  and a prompt instruction to hand off did not change that. The framework, not the prompt, has to enforce it.
+- Design (`role_budget` flag, system `handoff`):
+  - Each role turn gets `share(role) / (share(role) + shares of roles that can still follow)` of the remaining
+    budget; shares Architect 0.35, Coder 0.35, Tester 0.30. Unused tokens flow to later roles, and the Tester's
+    allowance leaves room for another fix round. Fresh 400k run: Architect 140k; Coder 140k if the Architect used
+    its full share.
+  - When a turn reaches its allowance, the framework appends a one-time request to finish now (`wrap_up` event).
+  - If the next reply still does not finish, the framework ends the turn and hands off a summary of the agent's last
+    notes, files read, and commands run (`forced_handoff` event).
+  - Shares come from the three resolved pilot2 team runs (Coder never above 85k, Architect 66k to 153k); they were
+    not tuned on the test split.
+- Single and baseline are unaffected: prompt versions still `ae749257` and `ffc357b6` (pinned by tests). `handoff`
+  prompt version `75fe7450`.
+- Tests: 89 passed, 1 skipped. A role-aware fake model that, like the pilot Architect, never finishes shows the
+  baseline starving the team and `handoff` forcing a handoff and fixing the bug; one that obeys the wrap-up is not
+  forced; the allowance formula is checked on known values.
+- Next: run `handoff` on the 14 dev issues, diagnose with the same rules, and choose the second improvement.

@@ -21,6 +21,9 @@ class Flags:
     # Our improvements. A: a persistent case file. B: verified tests and escalation back to the Architect.
     case_file: bool = False
     escalate: bool = False
+    # Budget-aware handoff: each role turn gets an enforced share of the remaining budget (chosen from the pilot
+    # diagnosis, where the Architect never handed off in 10 of 11 failed baseline runs).
+    role_budget: bool = False
 
 
 SYSTEMS = {
@@ -30,6 +33,7 @@ SYSTEMS = {
     "improved-no-A": Flags(escalate=True),
     "improved-no-B": Flags(case_file=True),
     "simple": Flags(structured_handoff=True, shared_record=True, fix_loop_limit=True),
+    "handoff": Flags(role_budget=True),
 }
 
 
@@ -45,6 +49,10 @@ class RunConfig:
     escalate_after: int = 2         # B: failed rounds before the Architect re-diagnoses
     max_rediagnoses: int = 1        # B: re-diagnoses allowed before the team stops
     case_file_chars: int = 6000     # A: cap on the rendered case file
+    # Handoff: target shares of the run's budget for architect, coder, tester. Each turn gets
+    # share(role) / (share(role) + shares of the roles that can still follow it) of the tokens remaining,
+    # so whatever a role leaves unused flows to the roles after it.
+    role_shares: tuple = (("architect", 0.35), ("coder", 0.35), ("tester", 0.30))
     compact_at_chars: int = 120_000
     keep_tool_outputs: int = 3      # older tool outputs are replaced by a one-line note (all systems)
 

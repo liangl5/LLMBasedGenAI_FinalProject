@@ -5,7 +5,7 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from .agent import Context, run_agent
+from .agent import WRAP_UP, Context, run_agent
 from .budget import BudgetExceeded
 from .provenance import provenance
 from .sandbox import SCRATCH
@@ -83,7 +83,20 @@ def prompts_for(cfg) -> dict:
         out.update(case_all=CASE_ALL, case_architect=CASE_ARCHITECT)
     if f.escalate:
         out.update(escalate_tester=ESCALATE_TESTER, rediagnose=REDIAGNOSE)
+    if f.role_budget:
+        out.update(wrap_up=WRAP_UP, shares=repr(cfg.role_shares))
     return out
+
+
+# Roles that may still act after each role, used to split the remaining budget (the Tester can send work back).
+FOLLOWERS = {"architect": ("coder", "tester"), "coder": ("tester",), "tester": ("coder",)}
+
+
+def turn_allowance(cfg, role: str, remaining: int) -> int:
+    """Handoff improvement: this turn's share of what is left, so unused tokens flow to the roles after it."""
+    shares = dict(cfg.role_shares)
+    mine = shares[role]
+    return int(remaining * mine / (mine + sum(shares[f] for f in FOLLOWERS[role])))
 
 
 class TeamState(TypedDict, total=False):
@@ -260,7 +273,11 @@ def _team_graph(ctx):
 
     def step(state, role, system, extra=""):
         before = ctx.sandbox.diff() if role in ("architect", "tester") else None
-        r = run_agent(ctx, role, system + suffix, task(state, extra))
+        limit = None
+        if flags.role_budget:
+            limit = turn_allowance(cfg, role, ctx.ledger.remaining)
+            ctx.trace.emit("role_share", role, allowance=limit, remaining=ctx.ledger.remaining)
+        r = run_agent(ctx, role, system + suffix, task(state, extra), turn_limit=limit)
         if before is not None and ctx.sandbox.diff() != before:  # source changed through run_command
             ctx.trace.emit("role_violation", role, via="run_command")
         handoff = json.dumps(parse_handoff(r.summary)) if flags.structured_handoff else r.summary
