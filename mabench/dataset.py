@@ -28,7 +28,9 @@ def build_manifest(rows, n_dev: int = N_DEV, n_test: int = N_TEST) -> dict:
         if r["repo"] == "django/django":
             groups[category(r["patch"])].append(
                 {"instance_id": r["instance_id"], "category": category(r["patch"]),
-                 "problem_statement": r["problem_statement"]})
+                 "problem_statement": r["problem_statement"],
+                 # Evaluation only (localization metrics); never shown to any agent.
+                 "gold_files": changed_files(r["patch"])})
     manifest = {"dev": [], "test": []}
     for name, items in groups.items():
         if len(items) < n_dev + n_test:

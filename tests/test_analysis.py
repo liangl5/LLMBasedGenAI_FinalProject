@@ -71,3 +71,41 @@ def test_trace_metrics_find_waste_and_lost_hypothesis():
     assert (m["repeated_reads"], m["repeated_searches"], m["cross_role_repeats"]) == (2, 1, 1)
     assert (m["max_context_chars"], m["handoff_chars"], m["failed_test_rounds"]) == (30, 9, 1)
     assert m["hypothesis_lost"] is True
+
+
+def test_source_paths_exclude_scratch_and_tests():
+    from mabench.diagnose import is_source
+    assert is_source("django/forms/fields.py") and is_source("/testbed/django/a.py")
+    assert not is_source(".mabench_scratch/repro.py") and not is_source("./.mabench_scratch/x.py")
+    assert not is_source("tests/forms_tests/test_x.py") and not is_source("../etc/passwd")
+
+
+def test_failure_rules_on_known_rows():
+    from mabench.diagnose import failure_label
+    base = {"resolved": False, "coder_reached": None, "patch_files": ["a.py"], "localization_hit": True,
+            "localization_recall": 1.0, "p2p_failures": 0}
+    assert failure_label({**base, "resolved": True}) is None
+    assert failure_label({**base, "coder_reached": False}) == "architect_used_budget"
+    assert failure_label({**base, "patch_files": []}) == "no_source_edit"
+    assert failure_label({**base, "localization_hit": False}) == "wrong_location"
+    assert failure_label({**base, "localization_recall": 0.5}) == "incomplete_fix"
+    assert failure_label({**base, "p2p_failures": 2}) == "regression"
+    assert failure_label(base) == "wrong_fix"
+    assert failure_label({**base, "p2p_failures": None}) == "unscored"
+
+
+def test_team_metrics_from_trace():
+    from mabench.diagnose import trace_metrics
+    ev = [{"kind": "llm_request", "role": "architect", "context_chars": 10},
+          {"kind": "llm_response", "role": "architect", "used": 100},
+          {"kind": "tool", "role": "architect", "tool": "edit_file", "ok": True, "args": {"path": ".mabench_scratch/r.py"}},
+          {"kind": "tool", "role": "architect", "tool": "run_command", "ok": True, "args": {"command": "git log -S x"}},
+          {"kind": "handoff", "role": "architect", "chars": 30, "content": "bug in django/a.py"},
+          {"kind": "llm_request", "role": "coder", "context_chars": 10},
+          {"kind": "llm_response", "role": "coder", "used": 250},
+          {"kind": "tool", "role": "coder", "tool": "edit_file", "ok": True, "args": {"path": "django/a.py"}},
+          {"kind": "finish", "role": "tester", "passed": True}]
+    m = trace_metrics(ev, ["django/a.py"])
+    assert m["coder_reached"] is True and m["tester_passed"] is True and m["root_cause_retained"] is True
+    assert m["tokens_to_first_source_edit"] == 250 and m["tokens_to_first_gold_edit"] == 250
+    assert m["history_commands"] == 1

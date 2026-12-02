@@ -108,3 +108,40 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
   (`princeton-nlp/SWE-bench_Verified` does not). Both have the same 500 instances; the image for django__django-16100
   is `swebench/sweb.eval.x86_64.django_1776_django-16100:latest`, identical to the image our sandbox runs.
 - Fix: `evaluate.py` now scores against `SWE-bench/SWE-bench_Verified`. No experiment results change.
+
+## 2026-12-02 P3+P4 Pilot and baseline diagnosis
+- Command: `python -m mabench.run --split dev --systems single baseline --budgets 400000 --exp results/pilot
+  --model gemini-3.8-flash --usd-in 1.50 --usd-out 7.50 --usd-cached 0.15 --usd-cap 20 --paid --docker docker --workers 4`
+- Code: `2a9442e`, clean tree for all 28 runs. 28 done, 0 errors. Cost $13.39; 35% of input tokens cached.
+- Archive: `results/pilot.tgz` sha256 `e1e2b000fde7b7688c58fdabd8e43da308d3419791f924d6b4de454af7f0073a`;
+  summaries committed under `reports/diagnose/`.
+- Scoring: single 3/14, baseline 3/14, the same three issues (11880, 15315, 15731); 0/7 multi-file for both.
+- Diagnosis tooling: `gold_files` added to the manifest (evaluation only; issue selection unchanged), new metrics
+  (localization, tokens to first source edit, root cause retained, tester false pass, git-history commands), and
+  rule-based failure labels from objective evidence (`docs/diagnosis.md` section 3). Fixed a metric bug that counted
+  `.mabench_scratch/` files as source.
+- Finding: all 11 unresolved baseline runs ended inside the Architect; the Coder never started. The Architect spent 50%
+  of its tokens reading and searching and 43% writing and re-running reproduction scripts. No fix loops occurred, so
+  lost root causes across rounds and futile loops (the targets of A and B) were not observed.
+- Decision pending: replace the first improvement with a budget-aware handoff between roles, then choose the second
+  improvement by re-diagnosing the team with that change. See `docs/diagnosis.md` section 6.
+- Spend so far: $17.47.
+
+## 2026-12-02 Bug: contradictory team prompts in the pilot baseline
+- Found while checking why all 11 unresolved baseline runs ended inside the Architect. The harness itself worked: the
+  Architect called `finish` normally in 4 runs, no tool calls were refused, and there was 1 nudge in 14 runs.
+- Cause: the economy advice added on 2026-12-01 after the second smoke test went into the prompt shared by every role.
+  It told every role to "fix the bug in the source code" and "edit the source as soon as you understand the cause",
+  which contradicts the Architect's and Tester's "do not edit source files". The Architect's turn had no reachable end,
+  and it was never told that the Coder and Tester share its budget. This made the pilot baseline a straw man.
+- Fix: role-specific prompts. Single agent prompt unchanged (still `ae749257`, so its 14 pilot runs stay valid). Team
+  roles share the environment facts and the economy advice, plus: Architect ends its turn with a handoff once the root
+  cause is well supported and is told the Coder and Tester work after it on the same budget; Coder implements as soon
+  as it understands the plan; Tester verifies and finishes. Telling roles about the shared budget describes the setup;
+  enforcing per-role shares remains a candidate improvement.
+- Prompt versions: single `ae749257`, baseline `ffc357b6`, improved `c439b24d`, improved-no-A `e06613b8`,
+  improved-no-B `f29cd2e4`, simple `b121ddb6`.
+- Tests: 80 passed, 1 skipped. New tests pin the single prompt version and check that no role is told to do what it is
+  forbidden to do.
+- Consequence: the baseline diagnosis in `results/pilot` (prompt `5ad34777`) is kept as a record but superseded; the
+  baseline is rerun on the same 14 dev issues into `results/pilot2`.

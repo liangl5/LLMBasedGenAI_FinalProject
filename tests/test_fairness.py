@@ -149,3 +149,23 @@ def test_edits_under_tests_dir_are_not_submitted(tmp_path):
     execute_tool(box, "edit_file", {"path": "calc.py", "old_text": "return a - b", "new_text": "return a + b"})
     patch = box.diff()
     assert "calc.py" in patch and "tests/test_new.py" not in patch
+
+
+def test_single_prompt_is_frozen_since_the_pilot():
+    """The 2026-12-02 pilot's single-agent runs are reused; changing this prompt would invalidate them."""
+    from mabench.provenance import prompt_version
+    assert prompt_version(RunConfig("single", 1000, "m")) == "ae749257"
+
+
+def test_no_role_is_told_to_do_what_it_is_forbidden_to_do():
+    from mabench.systems import ARCHITECT, CODER, TESTER
+    for prompt in (ARCHITECT, TESTER):
+        assert "Do not edit source files" in prompt
+        assert "edit the source" not in prompt and "fix the bug in the source code" not in prompt
+    assert "edit the source" not in CODER or "implement the fix in the source code" in CODER
+
+
+def test_architect_knows_its_turn_ends_with_a_handoff_on_a_shared_budget():
+    from mabench.systems import ARCHITECT, TEAM_BASE
+    assert "call finish" in ARCHITECT and "handoff" in ARCHITECT
+    assert "same budget" in ARCHITECT and "whole team shares" in TEAM_BASE

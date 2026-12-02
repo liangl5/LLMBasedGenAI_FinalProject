@@ -12,23 +12,41 @@ from .sandbox import SCRATCH
 from .tools import is_scratch, truncate
 
 HANDOFF_KEYS = ("root_cause", "relevant_files", "tests_run", "observed_failures")
-BASE = ("You are working in a Python repository to fix the reported issue. Use the tools. Call finish when done."
-        " In the Django repository, run tests from the repository root with"
-        " ./tests/runtests.py --settings=test_sqlite --parallel 1 <test labels>,"
-        " for example ./tests/runtests.py --settings=test_sqlite --parallel 1 forms_tests.tests.test_forms."
-        " Do not use pytest for Django."
+# Shared by every system: environment facts.
+COMMON = ("You are working in a Python repository to fix the reported issue. Use the tools. Call finish when done."
+          " In the Django repository, run tests from the repository root with"
+          " ./tests/runtests.py --settings=test_sqlite --parallel 1 <test labels>,"
+          " for example ./tests/runtests.py --settings=test_sqlite --parallel 1 forms_tests.tests.test_forms."
+          " Do not use pytest for Django.")
+
+# Single agent: unchanged since the 2026-12-02 pilot (prompt version ae749257), so those runs stay valid.
+BASE = (COMMON +
         f" Put throwaway files such as bug reproduction scripts and any new tests under {SCRATCH}/; files there and"
         " changes under tests/ are never part of the submitted patch, so fix the bug in the source code."
         " Work economically, because every token you read or write counts against a fixed budget: search before"
         " reading, read only the lines you need, do not re-read files you have already seen, and edit the source as"
         " soon as you understand the cause, then run the most relevant tests.")
 SINGLE = BASE + " Locate the cause, edit the source, verify with tests, then finish."
-ARCHITECT = (BASE + " You are the Architect: find the root cause and describe the fix."
-             f" Do not edit source files; you may only write files under {SCRATCH}/, for example a script that reproduces the bug.")
-CODER = BASE + " You are the Coder: implement the fix in source files. Do not modify tests."
-TESTER = (BASE + " You are the Tester: check whether the fix works by running relevant tests and, where useful,"
-          f" a reproduction script under {SCRATCH}/. Do not edit source files; you may only write files under {SCRATCH}/."
-          " Call finish with passed=true only if the fix works.")
+
+# Team roles: the same facts and economy advice, with each role told what ends its turn. The 2026-12-02 pilot gave
+# every role the single agent's "edit the source as soon as you understand the cause" line, which contradicted the
+# Architect's and Tester's "do not edit source files" and left the Architect with no reachable end to its turn.
+TEAM_BASE = (COMMON +
+             f" Put throwaway files such as bug reproduction scripts and any new tests under {SCRATCH}/; files there"
+             " and changes under tests/ are never part of the submitted patch."
+             " Work economically, because every token any team member reads or writes counts against one fixed budget"
+             " that the whole team shares: search before reading, read only the lines you need, and do not re-read"
+             " files you have already seen.")
+ARCHITECT = (TEAM_BASE + " You are the Architect: find the root cause and a concrete fix plan (which file, which"
+             f" function, what to change). Do not edit source files; you may only write files under {SCRATCH}/, for"
+             " example a short script that reproduces the bug. Your turn ends with a handoff: as soon as the root cause"
+             " is well supported, call finish with it and the fix plan. The Coder and the Tester work after you on the"
+             " same budget, so do not implement or fully verify the fix yourself.")
+CODER = (TEAM_BASE + " You are the Coder: implement the fix in the source code as soon as you understand the plan,"
+         " then run the most relevant tests. Do not modify tests. Call finish with a short summary of your change.")
+TESTER = (TEAM_BASE + " You are the Tester: check whether the fix works by running the most relevant tests and, where"
+          f" useful, a reproduction script under {SCRATCH}/. Do not edit source files; you may only write files under"
+          f" {SCRATCH}/. Call finish with passed=true only if the fix works.")
 STRUCTURED = (" The finish summary must be a JSON object with keys root_cause (string), relevant_files (list), "
               "tests_run (list), and observed_failures (list).")
 
