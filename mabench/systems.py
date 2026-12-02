@@ -7,7 +7,7 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from .agent import EDIT_NOW, WRAP_UP, Context, run_agent
+from .agent import EDIT_LOCKED, EDIT_NOW, WRAP_UP, Context, run_agent
 from .budget import BudgetExceeded
 from .provenance import provenance
 from .sandbox import SCRATCH, repo_path
@@ -100,7 +100,7 @@ def prompts_for(cfg) -> dict:
     if f.escalate:
         out.update(escalate_tester=ESCALATE_TESTER, rediagnose=REDIAGNOSE, no_patch=NO_PATCH)
     if f.edit_checkpoint:
-        out.update(edit_now=EDIT_NOW, edit_checkpoint_share=repr(cfg.edit_checkpoint_share))
+        out.update(edit_now=EDIT_NOW, edit_locked=EDIT_LOCKED, edit_checkpoint_share=repr(cfg.edit_checkpoint_share))
     if f.role_budget:
         out.update(wrap_up=WRAP_UP, shares=repr(cfg.role_shares))
     return out
@@ -399,7 +399,9 @@ def _team_graph(ctx):
             ctx.trace.emit("role_share", role, allowance=limit, remaining=ctx.ledger.remaining)
         if flags.edit_checkpoint and role == "coder":
             edit_by = int((limit or ctx.ledger.remaining) * cfg.edit_checkpoint_share)
-        r = run_agent(ctx, role, system + suffix, task(state, extra), turn_limit=limit, edit_by=edit_by)
+        anchored = [a["file"] for a in (state.get("case") or {}).get("anchors", [])] if edit_by is not None else []
+        r = run_agent(ctx, role, system + suffix, task(state, extra), turn_limit=limit, edit_by=edit_by,
+                      edit_files=anchored)
         if before is not None and ctx.sandbox.diff() != before:  # source changed through run_command
             ctx.trace.emit("role_violation", role, via="run_command")
         handoff = json.dumps(parse_handoff(r.summary)) if flags.structured_handoff else r.summary

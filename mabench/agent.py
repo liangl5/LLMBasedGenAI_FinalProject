@@ -1,6 +1,7 @@
 """The agent loop shared by every role in every system."""
 from dataclasses import dataclass, field
 
+from .sandbox import repo_path
 from .tools import REFUSED, TOOL_SCHEMAS, execute_tool, is_scratch, truncate
 
 KEEP_RECENT_MESSAGES = 8
@@ -11,8 +12,12 @@ MASKED = "[output omitted to save budget: {note}. Call the tool again if you nee
 WRAP_UP = ("\n\n[handoff] Your role's share of the team budget is used up. Call finish now with your best current"
            " conclusions so the next team member can continue.")
 EDIT_NOW = ("\n\n[progress] You have used {pct}% of your budget share without changing any source file. The"
-            " case file and the code excerpts already point to the code to change. Make your best edit to the source"
-            " now, then run the most relevant tests; investigate further only if that edit turns out wrong.")
+            " case file and the code excerpts already point to the code to change. From now until you edit a source"
+            " file, search and run_command are disabled and read_file works only for files you have already read or"
+            " that the excerpts show: {files}. Make your best edit to the source now with edit_file; after the first"
+            " edit all tools work again, so you can run the most relevant tests.")
+EDIT_LOCKED = (REFUSED + ": edit checkpoint. Until you edit a source file you may only call edit_file, finish, or"
+               " read_file on {files}.")
 FORCED = ("[Forced handoff: the {role} used its budget share without calling finish.]\n"
           "Last notes: {notes}\nFiles read: {reads}\nCommands run: {commands}")
 
@@ -112,6 +117,20 @@ def compact(ctx, role, messages):
     return messages[:2] + [{"role": "user", "content": f"Summary of earlier work:\n{summary}"}] + messages[cut:]
 
 
+def _norm(path) -> str | None:
+    try:
+        return repo_path(str(path))
+    except ValueError:
+        return None
+
+
+def _locked_out(name: str, args: dict, readable: set) -> bool:
+    """Edit lock: after the checkpoint and before the first source edit, investigation tools are refused."""
+    if name in ("edit_file", "finish"):
+        return False
+    return not (name == "read_file" and _norm(args.get("path", "")) in readable)
+
+
 def _forced_summary(role, result, last_text) -> str:
     return FORCED.format(role=role, notes=truncate(last_text or "none", 1500),
                          reads=", ".join(dict.fromkeys(map(str, result.reads))) or "none",
@@ -119,11 +138,13 @@ def _forced_summary(role, result, last_text) -> str:
 
 
 def run_agent(ctx: Context, role: str, system: str, task: str, use_compaction: bool = False,
-              turn_limit: int | None = None, edit_by: int | None = None) -> AgentResult:
+              turn_limit: int | None = None, edit_by: int | None = None, edit_files=()) -> AgentResult:
     """`turn_limit` (handoff improvement only): tokens this turn may use. When reached, the agent is asked once to
     finish; if its next reply still does not finish, the framework ends the turn with a summary of what it did.
 
-    `edit_by` (edit checkpoint only): after this many tokens without a source edit, the agent is told once to edit now."""
+    `edit_by` (edit checkpoint only): after this many tokens without a source edit the agent is told to edit now, and
+    until its first source edit the framework refuses search, run_command and reads of files outside `edit_files`
+    (the anchored files) and the files it already read in this turn."""
     messages = [{"role": "system", "content": system}, {"role": "user", "content": task}]
     result = AgentResult()
     start, warned, last_text, nudged = ctx.ledger.used, False, "", False
@@ -131,9 +152,12 @@ def run_agent(ctx: Context, role: str, system: str, task: str, use_compaction: b
         spent = ctx.ledger.used - start
         if edit_by is not None and not nudged and not result.edited and spent >= edit_by:
             nudged = True
+            readable = {p for p in map(_norm, [*edit_files, *result.reads]) if p}
+            shown = ", ".join(sorted(readable)) or "none"
             pct = round(100 * spent / turn_limit) if turn_limit else round(100 * spent / max(edit_by, 1))
-            ctx.trace.emit("edit_nudge", role, used=spent, at=edit_by)
-            messages[-1] = {**messages[-1], "content": (messages[-1].get("content") or "") + EDIT_NOW.format(pct=pct)}
+            ctx.trace.emit("edit_nudge", role, used=spent, at=edit_by, readable=sorted(readable))
+            messages[-1] = {**messages[-1], "content": (messages[-1].get("content") or "")
+                            + EDIT_NOW.format(pct=pct, files=shown)}
         if turn_limit is not None and ctx.ledger.used - start >= turn_limit:
             if warned:
                 result.summary, result.forced = _forced_summary(role, result, last_text), True
@@ -157,10 +181,14 @@ def run_agent(ctx: Context, role: str, system: str, task: str, use_compaction: b
                 result.passed = c.args.get("passed") is True
                 ctx.trace.emit("finish", role, summary=truncate(result.summary, 2000), passed=result.passed)
                 return result
-            output = execute_tool(ctx.sandbox, c.name, c.args, role)
+            if nudged and not result.edited and _locked_out(c.name, c.args, readable):
+                output = EDIT_LOCKED.format(files=shown)
+                ctx.trace.emit("edit_lock_refused", role, tool=c.name, args=truncate(str(c.args), 300))
+            else:
+                output = execute_tool(ctx.sandbox, c.name, c.args, role)
+                if output.startswith(REFUSED):
+                    ctx.trace.emit("tool_refused", role, tool=c.name, path=truncate(str(c.args.get("path")), 300))
             ok = not output.startswith("ERROR")
-            if output.startswith(REFUSED):
-                ctx.trace.emit("tool_refused", role, tool=c.name, path=truncate(str(c.args.get("path")), 300))
             if c.name == "edit_file" and ok and not is_scratch(c.args.get("path", "")):
                 result.edited.append(c.args.get("path"))
             if c.name == "read_file" and ok:

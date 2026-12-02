@@ -203,7 +203,7 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
 - Spend so far: $32.23 by our tracker (GCP credit page showed $8.36 used, likely billing lag or the 50% promotion;
   recheck on 12/3).
 
-## 2026-12-03 A+ and the final improved team (no paid runs)
+## 2026-12-02 A+ and the final improved team (no paid runs)
 - Why: in pilot3 every unresolved `handoff` run was multi-file and the Coder spent its turns re-reading files the
   Architect had already read (90% of its reads), then was forced out without editing.
 - A+ design (`code_anchors` flag, on top of the case file):
@@ -232,13 +232,13 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
 - Next: dev validation of `improved` at 400k (14 runs, about $8), compared with pilot3 on the new metrics.
 
 
-## 2026-12-03 Commit `1bb4361` reworded
+## 2026-12-02 Commit `1bb4361` reworded
 - The commit message of `1bb4361` ("Add code anchors to the case file and compose the final improved team") was
   reworded and force-pushed. Only the message changed: the code is identical.
 - Runs in `results/pilot4` record `git_commit = 1bb4361`. That code is the commit on this branch whose tree is
   `d701ff0fd7430e686bb73ef99c44d18be50f198c`; check with `git rev-parse <commit>^{tree}`.
 
-## 2026-12-03 Setup guide and sharded runs (no paid runs)
+## 2026-12-02 Setup guide and sharded runs (no paid runs)
 - Why: the test split (about 300 runs, about $185) is more than one $100 course credit, and one VM needs about a day.
   Each team member runs one third on their own GCP project and VM.
 - `docs/gcp_setup.md`: full setup from redeeming the credit to running a shard (project, budget alert, NAT and IAP
@@ -248,7 +248,7 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
   and budget on its own issues, so paired comparisons stay on one machine. Selection only; prompts and agent behavior
   are unchanged. Tests: 99 passed, 1 skipped.
 
-## 2026-12-03 Dev validation of the final improved team (pilot4), interrupted
+## 2026-12-02 Dev validation of the final improved team (pilot4), interrupted
 - Command: `python -m mabench.run --split dev --systems improved --budgets 400000 800000 --exp results/pilot4 ...`
   (code `1bb4361`, reworded as `6fc8e82`, same tree; prompt `81ade0d0`), cap $30.
 - At 17:29 the VM's personal gcloud login expired (Columbia accounts require periodic re-authentication). The runner
@@ -260,7 +260,7 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
 - Preliminary scores before the rerun: 400k 6/14 resolved (handoff in pilot3: 8/14); the 4 finished 800k runs all
   resolved. To be analyzed once all 28 runs are done.
 
-## 2026-12-03 pilot4 results (improved = handoff + A + A+ + B, dev, 400k and 800k)
+## 2026-12-02 pilot4 results (improved = handoff + A + A+ + B, dev, 400k and 800k)
 - Rerun of the 10 failed 800k runs with the service account: `{'skipped': 18, 'done': 10}`, total $21.00 for pilot4.
 - Resolved: **400k 6/14** (single-file 6/7, multi-file 0/7); **800k 8/14** (single-file 6/7, multi-file 2/7).
   For comparison, `handoff` at 400k (pilot3): 8/14 (7/7, 1/7). With 14 issues a difference of 2 is within noise.
@@ -277,7 +277,7 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
   level would partly measure the step cap rather than the budget.
 - At 800k the Architect uses its whole share (about 300k) although localization is already right at 400k.
 
-## 2026-12-03 Pre-freeze changes from pilot4 (no paid runs)
+## 2026-12-02 Pre-freeze changes from pilot4 (no paid runs)
 - Decision (Haotian): two budget levels (400k, 800k); apply the three changes below, validate on dev, then freeze.
 - **Step limit scales with the budget** (all systems): `max_steps` = 80 per 400k tokens, at least 80. Runs at or below
   400k are unchanged (80); 800k gets 160. Each result now records `max_steps`. Reason: 7 of 14 pilot4 runs at 800k
@@ -297,3 +297,48 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
   improved-no-A `46408b7e`, improved-no-B `a7ccc07c`. Tests: 107 passed, 1 skipped (new `tests/test_checkpoints.py`).
 - Next: dev validation of `improved` at 400k (pilot5), compared with pilot3 (handoff) and pilot4.
 
+
+## 2026-12-02 Related-work search and project positioning
+- Notes in `docs/related_work.md` (abstract-level; numbers to be checked against the papers before citing).
+- Equal-budget single vs multi-agent comparisons exist (Tran & Kiela on reasoning; "At Equal Inference Cost" on
+  WebShop/ALFWorld; Kim et al. on several benchmarks including a 20-issue SWE-bench Verified subset, where every
+  multi-agent architecture was slightly worse). A meta-analysis (PACE) notes such comparisons are rare. MAST
+  (Cemri et al.) classifies multi-agent failures and finds coordination, not individual agents, is the main cause.
+- Positioning: our equal-budget result agrees with this work and is not claimed as new. Our contribution is the
+  diagnosis of where a role-based coding team loses, the finding that prompt instructions do not fix it while
+  framework enforcement does, and per-role budget enforcement, which the search did not find in prior work.
+- pilot5 (`improved` and `improved-no-B`, dev, 400k) started 20:13 on code `11673ac`; results pending.
+
+## 2026-12-02 Date correction
+- The seven entries above from "A+ and the final improved team" onward were first written with the date 2026-12-03;
+  all of that work happened on 2026-12-02 (see the commit timestamps). The headings were corrected.
+
+## 2026-12-02 pilot5 results: improved vs improved-no-B (dev, 400k)
+- Code `11673ac`, prompt versions improved `06097661`, improved-no-B `a7ccc07c`; 28 runs, 0 errors, $16.75.
+  Results copied to `results/pilot5` (sha256 of the tarball checked on both sides).
+- Resolved: improved 6/14 (single 6/7, multi 0/7); improved-no-B 6/14 (6/7, 0/7), the same six issues.
+  For comparison at 400k: handoff (pilot3) 8/14 (7/7, 1/7); improved before the checkpoint (pilot4) 6/14 (6/7, 0/7).
+- Edit checkpoint: fired in most runs (1.8 nudges per run) but did not change behavior on multi-file issues; the
+  Coder still made no source edit in 5/7 (improved) and 4/7 (improved-no-B) of them. Example 13121: the Architect
+  used its share without calling `finish` (forced handoff, no notes), and after each nudge the Coder kept searching
+  and reading the same files until its share ran out. Primary failures of unresolved runs: no_source_edit 6 / 5,
+  wrong_fix 1 / 2, incomplete_fix 1 / 1.
+- B: no harm on dev. No correct patch was rejected (passed_rejected 0, was 3 in pilot4); empty patches skipped the
+  Tester 13 times and escalation fired 9 times, but this did not change any outcome.
+- Issue-level differences between handoff and improved are 2 issues (13512 multi, 16454 single) on 14; on this sample
+  improvement 2 shows no gain over handoff.
+- Decision (per the rule set before pilot5: still empty patches → freeze; B kept if no harm): freeze `improved` as is,
+  with B. No further mechanism changes. The remaining multi-file failure is reported as a limit: the team localizes the
+  right files (anchors name a gold file in 27/28 runs) but does not produce an edit.
+
+## 2026-12-02 Edit lock: the checkpoint is enforced, not only stated (one last change before the freeze)
+- Reason: in pilot5 the edit checkpoint was a message only, and after it the Coder kept searching and reading (e.g.
+  13121). That is the same pattern as before the handoff fix: a prompt instruction does not change behavior. So the
+  decision above to freeze is replaced by one last change, after which the design is frozen whatever pilot6 shows.
+- Change (`edit_checkpoint` flag, Coder only): after the checkpoint (40% of the turn's share without a source edit) and
+  until the first source edit, the framework refuses `search`, `run_command` and `read_file` outside the anchored
+  files and the files the Coder already read in that turn; `edit_file` and `finish` still work. Each refusal repeats the
+  rule and is traced as `edit_lock_refused`; diagnosis gains `lock_refusals`. After the first edit all tools work again.
+- Tool schemas are unchanged (same list for every system). Prompt versions: improved `5116331a`, improved-no-B
+  `9d53edf5`; single, baseline, handoff, improved-no-A unchanged. Tests: 109 passed, 1 skipped.
+- Next: pilot6 = `improved` on dev at 400k (14 runs), compared with pilot5 and pilot3 (handoff).

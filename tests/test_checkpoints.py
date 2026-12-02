@@ -81,6 +81,59 @@ def test_systems_without_the_checkpoint_never_nudge(tmp_path):
         assert "edit_nudge" not in kinds(trace)
 
 
+class LockedCoder(FakeLLM):
+    """After the checkpoint the Coder tries to keep investigating, then edits and runs the tests."""
+
+    AFTER = [call("search", pattern="add"), call("read_file", path="test_calc.py"),
+             call("run_command", command="cat calc.py"), call("read_file", path="calc.py"), FIX,
+             call("run_command", command=TEST)]
+
+    def __init__(self):
+        super().__init__([])
+        self.after, self.told = list(self.AFTER), False
+
+    def complete(self, messages, tools, max_output_tokens, temperature):
+        system = messages[0]["content"]
+        if "You are the Architect" in system:
+            step = finish(HANDOFF)
+        elif "You are the Coder" in system:
+            # The nudge rides on a tool output that is masked later, so remember having seen it.
+            self.told = self.told or any(EDIT_MARK in (m.get("content") or "") for m in messages)
+            if not self.told:
+                step = call("read_file", path="calc.py")
+            else:
+                step = self.after.pop(0) if self.after else finish("fixed")
+        else:
+            ran = any(m["role"] == "tool" for m in messages[2:])
+            step = finish("ok", True) if ran else call("run_command", command=TEST)
+        self.script, calls = [step], self.calls
+        self.calls = 0
+        out = super().complete(messages, tools, max_output_tokens, temperature)
+        self.calls = calls + 1
+        return out
+
+
+def test_after_the_checkpoint_only_editing_and_known_reads_work_until_the_first_edit(tmp_path):
+    result, trace = run(tmp_path, "improved", LockedCoder(), budget=60_000)
+    events = [e for e in trace.events if e["role"] == "coder"]
+    nudge = next(i for i, e in enumerate(events) if e["kind"] == "edit_nudge")
+    after = [e for e in events[nudge:] if e["kind"] in ("tool", "edit_lock_refused")]
+    assert [e["tool"] for e in after if e["kind"] == "edit_lock_refused"] == ["search", "read_file", "run_command"]
+    tools = [(e["tool"], e["ok"]) for e in after if e["kind"] == "tool"]
+    assert tools[:6] == [("search", False), ("read_file", False), ("run_command", False),
+                         ("read_file", True), ("edit_file", True), ("run_command", True)]  # unlocked after the edit
+    assert result["stop"] == "finished" and "+    return a + b" in result["patch"]
+
+
+def test_anchored_files_stay_readable_under_the_lock():
+    from mabench.agent import _locked_out
+    readable = {"django/db/models/expressions.py"}
+    assert not _locked_out("read_file", {"path": "./django/db/models/expressions.py"}, readable)
+    assert _locked_out("read_file", {"path": "django/db/backends/base/operations.py"}, readable)
+    assert _locked_out("search", {"pattern": "x"}, readable)
+    assert not _locked_out("edit_file", {"path": "anything.py"}, readable)
+
+
 # ---- B: evidence and empty patches --------------------------------------------------------------
 
 def test_evidence_is_a_test_run_or_a_scratch_script():

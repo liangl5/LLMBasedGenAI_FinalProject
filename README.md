@@ -16,7 +16,7 @@ The case-file group (A, A+, edit checkpoint) and B can each be switched off for 
 
 - **A, case file:** the framework keeps the Architect's root cause, the files inspected, and every fix attempt with its test output, and shows this record to every agent. Only the Architect can change the root cause.
 - **A+, code anchors:** the Architect also names up to three code locations (file and line range). The framework copies those lines, as they currently are in the repository, into every later agent's task, so the Coder can edit without re-reading them. If the Architect is handed off by force, its last source reads become the anchors.
-- **Edit checkpoint:** a Coder turn that has used 40% of its share without changing any source file is told once to make its best edit now.
+- **Edit checkpoint:** a Coder turn that has used 40% of its share without changing any source file is told to make its best edit now, and until its first source edit the framework refuses `search`, `run_command` and reads of files outside the anchored files and the files it already read.
 - **B, evidence-based acceptance and escalation:** the Tester's `passed=true` counts only if its last run of the relevant tests or of a reproduction script under `.mabench_scratch/` exited 0; a round with an empty patch skips the Tester; after two failed rounds the team returns to the Architect for one re-diagnosis instead of looping.
 
 Fairness settings shared by every system: the Django test-runner hint, a scratch directory excluded from patches, write limits for the Architect and Tester, and the same remaining-budget line on every call. All systems share the model, sampling settings, tools, step limit, and token budget. The budget counts every prompt, handoff, and retry.
