@@ -237,3 +237,14 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
   reworded and force-pushed. Only the message changed: the code is identical.
 - Runs in `results/pilot4` record `git_commit = 1bb4361`. That code is the commit on this branch whose tree is
   `d701ff0fd7430e686bb73ef99c44d18be50f198c`; check with `git rev-parse <commit>^{tree}`.
+
+## 2026-12-03 Setup guide and sharded runs (no paid runs)
+- Why: the test split (about 300 runs, about $185) is more than one $100 course credit, and one VM needs about a day.
+  Each team member runs one third on their own GCP project and VM.
+- `docs/gcp_setup.md`: full setup from redeeming the credit to running a shard (project, budget alert, NAT and IAP
+  because the Columbia policy forbids public IPs, VM, Docker, gcloud configuration `genai-final`, checks, stopping).
+- `--shard K/N` in `mabench.run`: issues are split round-robin within each category, so the parts are disjoint, cover
+  every issue, and have the same single-/multi-file mix (test split: 18, 16, 16 issues). Each machine runs every system
+  and budget on its own issues, so paired comparisons stay on one machine. Selection only; prompts and agent behavior
+  are unchanged. Tests: 99 passed, 1 skipped.
+

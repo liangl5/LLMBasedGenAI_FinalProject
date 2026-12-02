@@ -32,6 +32,31 @@ def select(items, per_category=None):
     return out
 
 
+def parse_shard(text: str) -> tuple:
+    """'2/3' -> (2, 3): this machine runs the second of three shards."""
+    try:
+        k, n = (int(x) for x in text.split("/"))
+    except ValueError:
+        raise ValueError(f"--shard must look like 1/3, got {text!r}") from None
+    if not 1 <= k <= n:
+        raise ValueError(f"--shard {text}: need 1 <= K <= N")
+    return k, n
+
+
+def shard(items, k: int, n: int) -> list:
+    """Split issues across n machines, round-robin within each category so every shard has a similar mix.
+
+    Each machine runs every system and budget on its own issues, so paired comparisons stay on one machine.
+    """
+    seen, out = {}, []
+    for item in items:
+        j = seen.get(item["category"], 0)
+        seen[item["category"]] = j + 1
+        if j % n == k - 1:
+            out.append(item)
+    return out
+
+
 def _write_json(path: Path, data) -> None:
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=2))
@@ -85,6 +110,7 @@ def main():
     p.add_argument("--systems", nargs="+", default=["single", "baseline", "improved"], choices=sorted(SYSTEMS))
     p.add_argument("--budgets", nargs="+", type=int, required=True)
     p.add_argument("--per-category", type=int, help="limit issues per category")
+    p.add_argument("--shard", help="K/N: run only the K-th of N disjoint parts of the issues, e.g. 2/3")
     p.add_argument("--exp", required=True, help="output directory, e.g. results/pilot")
     p.add_argument("--model", default="unset")
     p.add_argument("--usd-cap", type=float, default=0.0)
@@ -98,6 +124,12 @@ def main():
     a = p.parse_args()
 
     items = select(json.loads(Path(a.manifest).read_text())[a.split], a.per_category)
+    if a.shard:
+        try:
+            items = shard(items, *parse_shard(a.shard))
+        except ValueError as e:
+            p.error(str(e))
+        print(f"shard {a.shard}: {len(items)} issues")
     cfgs = [RunConfig(s, b, a.model) for s in a.systems for b in a.budgets]
     todo = [(c, i) for c in cfgs for i in items
             if not (Path(a.exp) / c.system / str(c.token_budget) / i["instance_id"] / "result.json").exists()]

@@ -44,6 +44,8 @@ Fairness settings shared by every system: the Django test-runner hint, a scratch
 
 Requires Python 3.10+, Git, and x86-64 Docker. On Windows, use Docker inside WSL2.
 
+**On Google Cloud (what we use for paid runs):** follow [docs/gcp_setup.md](docs/gcp_setup.md), a step-by-step guide from redeeming the course credit to running one shard of the experiments.
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
