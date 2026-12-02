@@ -101,3 +101,10 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
 - Prompt versions: single `ae749257`, baseline `5ad34777`, improved `5dcb010c`, improved-no-A `3aede5fc`, improved-no-B `b4f9f0f6`, simple `2e637793`.
 - Check: 74 passed, 1 skipped.
 - Spend so far: $2.04 (smoke 1 $0.65, smoke 2 $1.39).
+
+## 2026-12-01 Fix: evaluation dataset for swebench 5
+- `mabench.evaluate` failed with `KeyError: 'image'` on the first non-empty patches. swebench 5.0.2 reads `image`,
+  `eval_script`, and `log_parser` from the dataset, and only `SWE-bench/SWE-bench_Verified` has those columns
+  (`princeton-nlp/SWE-bench_Verified` does not). Both have the same 500 instances; the image for django__django-16100
+  is `swebench/sweb.eval.x86_64.django_1776_django-16100:latest`, identical to the image our sandbox runs.
+- Fix: `evaluate.py` now scores against `SWE-bench/SWE-bench_Verified`. No experiment results change.

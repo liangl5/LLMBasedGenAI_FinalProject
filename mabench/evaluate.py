@@ -6,7 +6,9 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-DATASET = "princeton-nlp/SWE-bench_Verified"
+# swebench>=5 reads the image, eval script, and log parser from the dataset; only the SWE-bench org copy has them.
+# Same 500 instances and the same images as the princeton-nlp copy used to build the manifest.
+DATASET = "SWE-bench/SWE-bench_Verified"
 
 
 def write_predictions(exp) -> dict:
