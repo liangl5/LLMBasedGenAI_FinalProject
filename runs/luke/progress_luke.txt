@@ -1,0 +1,10 @@
+system__budget               finished  failed  resolved
+baseline__400000                   20       0         6
+baseline__800000                   15       0         6
+improved-no-A__400000              14       0         6
+improved-no-B__400000              14       0         7
+improved__400000                   20       0        10
+improved__800000                   13       0         6
+single__400000                     20       0         8
+single__800000                     20       0         9
+finished 136, failed 0, spent $86.47
