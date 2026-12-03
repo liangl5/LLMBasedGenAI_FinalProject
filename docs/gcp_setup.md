@@ -30,8 +30,8 @@ images are large (about 3 GB each) and do not run well on Apple Silicon laptops,
 | Cloud NAT | a few cents per day plus data processed | Needed because the VM has no public IP |
 | Gemini `gemini-3.8-flash` | $1.50 per 1M input tokens, $7.50 per 1M output, cached input $0.15 | Thinking tokens count as output |
 
-In our dev runs a 400k-token run cost about $0.50 on average, and an 800k-token run is expected to cost about $0.75.
-One third of the final experiment is about $60 to $70, inside a $100 credit. The dry-run "estimate" assumes every run
+In our dev runs a 400k-token run cost about $0.55 on average and an 800k-token run about $0.95. The final experiment
+is about $225 in all; `docs/test_runs.md` splits it by each person's credit. The dry-run "estimate" assumes every run
 uses its whole budget with no cache hits, so it is much higher than what is actually spent.
 
 ## 1. Redeem the course credit 💻 (browser)
@@ -266,16 +266,15 @@ Start a tmux session so the run keeps going after you disconnect:
 tmux new -s run
 ```
 
-Inside tmux, run the command posted in the group chat. It will look like this; `--shard K/3` picks your part of the
-issues (K is posted in the group chat; the three parts are disjoint and each has the same mix of single-file and
-multi-file issues):
+Inside tmux, run your command from `docs/test_runs.md`, which lists each person's shards (`--shard K/10`), budgets
+and spending cap. It looks like this:
 
 ```bash
-MABENCH_CREDIT_CONFIRMED=1 python -m mabench.run --split test --systems single baseline improved --budgets 400000 800000 --shard <K>/3 --exp results/final --model gemini-3.8-flash --usd-in 1.50 --usd-out 7.50 --usd-cached 0.15 --usd-cap 75 --paid --docker docker --workers 4 && python -m mabench.evaluate results/final
+for K in 1 2 3 7; do MABENCH_CREDIT_CONFIRMED=1 python -m mabench.run --split test --systems single baseline improved --budgets 400000 --shard $K/10 --exp results/final --model gemini-3.8-flash --usd-in 1.50 --usd-out 7.50 --usd-cached 0.15 --usd-cap 45 --paid --docker docker --workers 4; done; python -m mabench.evaluate results/final
 ```
 
 - `MABENCH_CREDIT_CONFIRMED=1` is a deliberate safety switch: without it no paid call is made.
-- `--usd-cap 75` stops the run before it spends more than $75 of your credit.
+- `--usd-cap` stops the run before it spends more than that many dollars of your credit (a total for `results/final`).
 - Leave tmux with **Ctrl+b, then d**. The run continues; you can close your laptop.
 - Re-attach later with `tmux attach -t run`.
 - If the run stops for any reason, rerun the **same** command: finished issues are skipped and the spending log keeps
