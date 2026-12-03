@@ -420,3 +420,20 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
 - Caveat: 7 issues, one run each; single-file issues were not rerun (pilot7: 7/7, and the fix does not act before the
   checkpoint, which rarely fires there).
 - Decision: freeze this version (`8015b8c`, improved `ce67a8c8`) for the test split. No further design changes.
+
+## 2026-12-02 Test-split plan, analysis plan and tag `v3-frozen`
+- System code and prompts are unchanged since `8015b8c` (prompt versions single `ae749257`, baseline `ffc357b6`,
+  handoff `75fe7450`, improved `ce67a8c8`, improved-no-A `c3825fdc`, improved-no-B `e7dcc7a6`, rechecked).
+  Added tools that do not touch the systems: `scripts/run_phase.sh` (one phase on given shards; refuses any checkout
+  other than `v3-frozen`), `mabench.progress`, `mabench.merge` (combines the three people's folders, refuses mixed
+  commits, prompt versions, duplicate runs or unscored folders), and `primary_tests` in `mabench.analysis`.
+  Tests: 119 passed, 1 skipped.
+- `docs/analysis_plan.md` pre-registers the primary comparisons (improved vs baseline and vs single on resolved rate,
+  improved vs baseline on tokens; per budget, Holm over the family), exclusions, secondary metrics and limits.
+- `docs/test_runs.md`: credit is ~$235 in all (Zhenjie ~$100, Luke ~$100, Haotian ~$35), not enough for 3 systems ×
+  50 issues × 2 budgets plus ablations (~$286). Order chosen so the proposal's commitments come first: phase 1 main
+  systems at 400k on all 50 (~$83); phase 2 ablations improved-no-A and improved-no-B at 400k on the 25 multi-file
+  issues (~$30); phase 3 main systems at 800k on multi-file (~$71); phase 4 main systems at 800k on single-file until
+  each person's cap (90 / 90 / 30). Noise check on dev and the `handoff` system on test are dropped for credit and
+  listed as limits.
+- Tagged `v3-frozen` on the commit that adds these files. All test-split runs must come from that tag.

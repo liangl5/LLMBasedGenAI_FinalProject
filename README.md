@@ -95,15 +95,15 @@ python -m mabench.run --split dev --per-category 3 --budgets 50000 100000 200000
 # 3. Diagnose the baseline
 python -m mabench.diagnose results/pilot
 
-# 4. Final matrix, using the two chosen improvements
-python -m mabench.run --split test --systems single baseline improved improved-no-A improved-no-B `
-  --budgets <B1> <B2> <B3> --exp results/final --model <MODEL> --usd-in <IN> --usd-out <OUT> --usd-cap <CAP> --paid `
-  --docker "wsl -d Ubuntu-20.04 --exec docker"
+# 4. Final experiment: each person runs their shards and phases (docs/test_runs.md), e.g.
+bash scripts/run_phase.sh 1 "1 2 3 7" 90      # runs, scores with the official harness, prints progress
+python -m mabench.progress results/final      # finished / failed / resolved per system and budget, spend
 
-# 5. Score inside WSL with Python 3.10+ and `pip install -e ".[eval]"`
-python -m mabench.evaluate results/final
+# 5. Merge the folders from all machines (refuses mixed commits or prompt versions)
+python -m mabench.merge results/final_a results/final_b results/final_c --out results/final
 
-# 6. Tables and figures
+# 6. Diagnosis, pre-registered tests (docs/analysis_plan.md), tables and figures
+python -m mabench.diagnose results/final
 python -m mabench.analysis results/final
 ```
 

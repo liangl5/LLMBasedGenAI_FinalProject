@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from mabench.analysis import holm, mcnemar_exact, paired_tests, plot_resolved, plot_roles, summarize
+from mabench.analysis import holm, mcnemar_exact, paired_tests, plot_resolved, plot_roles, primary_tests, summarize
 from mabench.diagnose import trace_metrics
 
 
@@ -45,6 +45,17 @@ def test_paired_tests_use_common_issues():
     row = t[(t.a == "baseline") & (t.b == "single") & (t.category == "single") & (t.budget == 50_000)].iloc[0]
     assert row.n == 7 and (row.only_a, row.only_b) == (0, 4)
     assert (t.mcnemar_p_holm >= t.mcnemar_p).all()
+
+
+def test_primary_tests_pool_categories_and_correct_the_family():
+    df = frame()
+    df = df[~((df.system == "single") & (df.instance_id == "multi-0"))]
+    t = primary_tests(df)
+    assert len(t) == 6 and set(t.metric) == {"resolved", "tokens"}
+    row = t[(t.b == "baseline") & (t.metric == "resolved") & (t.budget == 50_000)].iloc[0]
+    assert row.n == 16 and (row.only_a, row.only_b) == (4, 0) and row.p == pytest.approx(0.125)
+    assert t[(t.b == "single") & (t.budget == 50_000)].iloc[0].n == 15
+    assert (t.p_holm >= t.p).all()
 
 
 def test_figures_render(tmp_path):

@@ -31,7 +31,8 @@ images are large (about 3 GB each) and do not run well on Apple Silicon laptops,
 | Gemini `gemini-3.8-flash` | $1.50 per 1M input tokens, $7.50 per 1M output, cached input $0.15 | Thinking tokens count as output |
 
 In our dev runs a 400k-token run cost about $0.55 on average and an 800k-token run about $0.95. The final experiment
-is about $225 in all; `docs/test_runs.md` splits it by each person's credit. The dry-run "estimate" assumes every run
+is about $184 for the planned phases plus whatever credit is left for the last one; `docs/test_runs.md` splits it by
+each person's credit. The dry-run "estimate" assumes every run
 uses its whole budget with no cache hits, so it is much higher than what is actually spent.
 
 ## 1. Redeem the course credit 💻 (browser)
@@ -266,39 +267,30 @@ Start a tmux session so the run keeps going after you disconnect:
 tmux new -s run
 ```
 
-Inside tmux, run your command from `docs/test_runs.md`, which lists each person's shards (`--shard K/10`), budgets
-and spending cap. It looks like this:
+Inside tmux, run your line from `docs/test_runs.md`, which gives each person's shards, phases and spending cap.
+For example, Zhenjie's first phase:
 
 ```bash
-for K in 1 2 3 7; do MABENCH_CREDIT_CONFIRMED=1 python -m mabench.run --split test --systems single baseline improved --budgets 400000 --shard $K/10 --exp results/final --model gemini-3.8-flash --usd-in 1.50 --usd-out 7.50 --usd-cached 0.15 --usd-cap 45 --paid --docker docker --workers 4; done; python -m mabench.evaluate results/final
+bash scripts/run_phase.sh 1 "1 2 3 7" 90
 ```
 
-- `MABENCH_CREDIT_CONFIRMED=1` is a deliberate safety switch: without it no paid call is made.
-- `--usd-cap` stops the run before it spends more than that many dollars of your credit (a total for `results/final`).
+- The script refuses to run unless the checkout is exactly `v3-frozen`, and it sets `MABENCH_CREDIT_CONFIRMED=1`,
+  the safety switch without which no paid call is made.
+- The cap stops the run before your `results/final` spends more than that many dollars in total.
 - Leave tmux with **Ctrl+b, then d**. The run continues; you can close your laptop.
 - Re-attach later with `tmux attach -t run`.
-- If the run stops for any reason, rerun the **same** command: finished issues are skipped and the spending log keeps
-  the cap across restarts.
+- If the run stops for any reason, rerun the **same** command: finished issues are skipped, failed ones are retried,
+  and the spending log keeps the cap across restarts.
 
 Check progress from your laptop 💻 without logging in:
 
 ```bash
-gcloud compute ssh mabench-vm --tunnel-through-iap --command 'cd ~/LLMBasedGenAI_FinalProject; echo "finished: $(ls results/final/*/*/*/result.json 2>/dev/null | wc -l)"; echo "containers: $(docker ps -q | wc -l)"; awk -F"\"usd\": " "{split(\$2,a,\"}\"); s+=a[1]} END {printf \"spent: \$%.2f\n\", s}" results/final/spend.jsonl 2>/dev/null'
+gcloud compute ssh mabench-vm --tunnel-through-iap --command 'cd ~/LLMBasedGenAI_FinalProject && .venv/bin/python -m mabench.progress results/final; echo "containers: $(docker ps -q | wc -l)"'
 ```
 
 Healthy: `finished` grows over time and `containers` is about 4 while the run is going.
 
-When it finishes, pack the results and copy them to your laptop 💻, then send the archive to Haotian:
-
-```bash
-gcloud compute ssh mabench-vm --tunnel-through-iap --command 'cd ~/LLMBasedGenAI_FinalProject && tar czf ~/final_shard.tgz results/final && sha256sum ~/final_shard.tgz'
-```
-
-```bash
-gcloud compute scp mabench-vm:~/final_shard.tgz . --tunnel-through-iap
-```
-
-Send the printed sha256 along with the file so we can check it arrived intact.
+To send results, follow "Returning results" in `docs/test_runs.md`.
 
 ## 10. Stop the VM whenever you are not running ☁️ / 💻
 

@@ -74,6 +74,39 @@ def paired_tests(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+PRIMARY = (("improved", "baseline", "resolved"), ("improved", "single", "resolved"), ("improved", "baseline", "tokens"))
+
+
+def primary_tests(df: pd.DataFrame) -> pd.DataFrame:
+    """The pre-registered family (docs/analysis_plan.md): per budget, both categories pooled on paired issues.
+
+    Resolved rate uses exact McNemar on discordant issues, tokens use Wilcoxon; Holm corrects over the whole family.
+    """
+    rows = []
+    for budget, part in df.groupby("budget"):
+        for a, b, metric in PRIMARY:
+            x = part[part.system == a].set_index("instance_id")
+            y = part[part.system == b].set_index("instance_id")
+            ids = x.index.intersection(y.index)
+            if ids.empty:
+                continue
+            x, y = x.loc[ids], y.loc[ids]
+            row = {"budget": budget, "a": a, "b": b, "metric": metric, "n": len(ids)}
+            if metric == "resolved":
+                only_a, only_b = int((x.resolved & ~y.resolved).sum()), int((y.resolved & ~x.resolved).sum())
+                row.update(value_a=x.resolved.mean(), value_b=y.resolved.mean(), only_a=only_a, only_b=only_b,
+                           p=mcnemar_exact(only_a, only_b))
+            else:
+                diff = x.tokens - y.tokens
+                row.update(value_a=x.tokens.median(), value_b=y.tokens.median(),
+                           p=1.0 if (diff == 0).all() else float(wilcoxon(diff).pvalue))
+            rows.append(row)
+    out = pd.DataFrame(rows)
+    if not out.empty:
+        out["p_holm"] = holm(out.p.tolist())
+    return out
+
+
 def _style(ax):
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
@@ -147,7 +180,8 @@ def main():
     out.mkdir(exist_ok=True)
     summary = summarize(df)
     summary.to_csv(out / "summary.csv", index=False)
-    paired_tests(df).to_csv(out / "paired_tests.csv", index=False)
+    primary_tests(df).to_csv(out / "primary_tests.csv", index=False)
+    paired_tests(df).to_csv(out / "paired_tests.csv", index=False)  # exploratory: every pair, per category
     plot_resolved(summary, out / "resolved_rate.png")
     plot_roles(df, out / "tokens_by_role.png")
     print(f"wrote tables and figures to {out}")
