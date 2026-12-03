@@ -406,3 +406,17 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
 - pilot8 = `improved`, dev, multi-file issues only (7 runs, 400k): the lock fires almost only there and single-file
   issues are 7/7. Compared with pilot6 and pilot7 on the same 7 issues: final patches that change source, no-op edits
   (should be refused, none counted), resolved. Then freeze.
+
+## 2026-12-02 pilot8 results (multi-file dev issues, 400k) and design freeze
+- Code `8015b8c`, prompt version improved `ce67a8c8`; 7 runs, 0 errors, $4.38. Results copied to `results/pilot8`
+  (sha256 checked).
+- Resolved 2/7 multi-file issues (13512, 16315); every earlier system resolved at most 1/7 (handoff 13512, pilot6
+  13121, pilot7 13512). 16315 is resolved for the first time.
+- No-op edits: 6 refused, 0 counted as edits (pilot6: 5 counted, pilot7: 6 counted). Final patches that change
+  source: 4/7 (pilot6 6/7, pilot7 3/7); in 13121 and 15563 the Coder was refused a no-op edit and then made no real
+  edit, so the patch stayed empty.
+- Tester: 6 turns, 1 forced (pilot6 3/5, pilot7 3/5 on these issues); passed 3, of which 1 wrong (16631, wrong_fix):
+  the first false pass since pilot5.
+- Caveat: 7 issues, one run each; single-file issues were not rerun (pilot7: 7/7, and the fix does not act before the
+  checkpoint, which rarely fires there).
+- Decision: freeze this version (`8015b8c`, improved `ce67a8c8`) for the test split. No further design changes.
