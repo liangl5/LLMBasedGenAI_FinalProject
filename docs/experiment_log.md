@@ -457,3 +457,35 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
   issues × 3 systems) complete; phase 4 stopped at the cap with single 4, baseline 2, improved 0 single-file issues.
 - `mabench.merge` of Luke's and Haotian's folders passed: 178 runs, one commit (`852b4fc`), frozen prompt versions,
   $112.99 in all. Interim counts only; the analysis waits for Zhenjie's shards.
+
+## 2026-12-04 Zhenjie's results received; all three merged; first full analysis
+- Branch `zz3558/runs` (commit `10c5b79`), `runs/zhenjie/final_zhenjie.tgz`, sha256
+  `c9e29de100d5de5abe98568abbe991e2bf0b7e37b2c1f9ba22dd9fff8427d345` (checked). Unpacked to `results/final_zhenjie`.
+  137 finished, 8 failed, $86.47 (spend log differs from Luke's; both stopped just under the $90 cap).
+- The 8 failed runs are all Vertex HTTP 429 (rate limit) at 800k: baseline 14122, 15695; improved 11087, 14011,
+  15695; single 11087, 14122, 15695. All but 14011 (multi-file) are phase-4 single-file runs. Not rerun (Zhenjie's
+  cap is reached); per the analysis plan they are left out of comparisons at 800k for those issues.
+- `python -m mabench.merge results/final_zhenjie results/final_luke results/final_haotian --out results/final`:
+  315 runs, one commit `852b4fc`, frozen prompt versions, spend $199.46 in all.
+- Primary tests (`results/final/analysis/primary_tests.csv`, Holm over the 6 pre-registered tests):
+
+  | Budget | Comparison | n | Rates | Discordant | p | p (Holm) |
+  |---|---|---|---|---|---|---|
+  | 400k | improved vs baseline, resolved | 50 | 48% vs 34% | 7–0 | 0.016 | 0.063 |
+  | 400k | improved vs single, resolved | 50 | 48% vs 42% | 4–1 | 0.375 | 0.750 |
+  | 400k | improved vs baseline, tokens | 50 | median 364k vs 402k | | <0.001 | <0.001 |
+  | 800k | improved vs baseline, resolved | 30 | 53% vs 40% | 4–0 | 0.125 | 0.375 |
+  | 800k | improved vs single, resolved | 30 | 53% vs 47% | 3–1 | 0.625 | 0.750 |
+  | 800k | improved vs baseline, tokens | 30 | median 664k vs 800k | | <0.001 | 0.004 |
+
+  improved never loses an issue to baseline at either budget. The resolved-rate difference is significant before
+  but not after the pre-registered Holm correction; the report says so.
+- By category at 400k: single-file improved 15/25, single 13, baseline 9 (improved vs baseline 6–0); multi-file
+  improved 9/25, single 8, baseline 8.
+- Ablation, 25 multi-file issues at 400k: improved 9, no-A 8, no-B 11 (improved vs no-B 1–3, p = 0.63). Without A,
+  real source edits drop from 92% to 48% and "no source edit" failures rise from 2 to 13. B: Tester false passes
+  16% with B vs 8% without, no gain in resolved issues.
+- Cost at 400k (50 issues): $ per resolved issue improved $1.16, single $1.15, baseline $1.44. improved uses fewer
+  tokens but more dollars per run (median $0.58 vs $0.49) because its cache hit share is 14% vs 34–37%.
+- Failures of unresolved runs at 400k: baseline 28 of 33 are "Architect used the budget"; improved has none, and its
+  failures are mostly incomplete or wrong fixes; single mostly makes no source edit (22 of 29).
