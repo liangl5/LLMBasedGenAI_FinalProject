@@ -448,3 +448,12 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
   the runner starts systems in order, so the cap cuts the later systems first.
 - Measured cost per run: 400k $0.49–0.62 (estimate $0.55), 800k $0.77–0.85 (estimate $0.95).
 - Not analyzed yet beyond counts; the comparison waits for all three people's results.
+
+## 2026-12-03 Haotian's test-split results received
+- Run on `mabench-vm` from `v3-frozen`, 2026-12-04 00:30–01:38 UTC. Archive `results/final_haotian.tgz`, sha256
+  `e0d46bb6226de72efdf9e2deca469bec08500ca25741704ac5540eb93fd1a148` (same on the VM and the laptop). Unpacked to
+  `results/final_haotian`.
+- 42 runs, 0 failed, all scored, $26.52 of the $30 cap. Phase 1 (8 issues × 3 systems) and phase 3 (4 multi-file
+  issues × 3 systems) complete; phase 4 stopped at the cap with single 4, baseline 2, improved 0 single-file issues.
+- `mabench.merge` of Luke's and Haotian's folders passed: 178 runs, one commit (`852b4fc`), frozen prompt versions,
+  $112.99 in all. Interim counts only; the analysis waits for Zhenjie's shards.
