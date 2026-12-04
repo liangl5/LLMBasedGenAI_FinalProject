@@ -437,3 +437,14 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
   each person's cap (90 / 90 / 30). Noise check on dev and the `handoff` system on test are dropped for credit and
   listed as limits.
 - Tagged `v3-frozen` on the commit that adds these files. All test-split runs must come from that tag.
+
+## 2026-12-03 Luke's test-split results received
+- Branch `ll3945/runs` (commit `2dcd230`), `runs/luke/final_luke.tgz`, sha256
+  `cc475fb6319ce742f6bd6e0c8ff10f675da702e27a486f6f3245e83ebb2647ab` (checked). Unpacked to `results/final_luke`.
+- `mabench.merge` check passed: all 136 runs from commit `852b4fc` (`v3-frozen`) with the frozen prompt versions,
+  0 failed runs, all scored. Spend $86.47 of the $90 cap; runs 2026-12-03 02:54–07:36 UTC.
+- Done: phase 1 (20 issues × 3 systems), phase 2 (14 multi-file issues × 2 ablations), phase 3 (10 multi-file issues ×
+  3 systems). Phase 4 stopped at the cap: single 10, baseline 5, improved 3 single-file issues, so only 3 are paired;
+  the runner starts systems in order, so the cap cuts the later systems first.
+- Measured cost per run: 400k $0.49–0.62 (estimate $0.55), 800k $0.77–0.85 (estimate $0.95).
+- Not analyzed yet beyond counts; the comparison waits for all three people's results.
