@@ -21,6 +21,19 @@
 |---|---|---|
 | Cemri et al., "Why Do Multi-Agent LLM Systems Fail?" (MAST, [arXiv 2503.13657](https://arxiv.org/abs/2503.13657)) | 14 failure modes in 3 categories (specification, inter-agent misalignment, task verification) from 1600+ annotated traces of 7 frameworks; failures stem mostly from organizational design and coordination, not individual agents | Our failures map onto it: the Architect never handing off and the Coder not acting on the handoff are coordination failures; B targets task verification. Their labels are human-annotated; ours are rule-based on objective evidence plus a spot-check |
 
+## 3b. Why a Tester that checks its own team's patch has a ceiling (relevant to B)
+
+From a search on 2026-12-04, based on abstracts and search summaries; check before citing.
+
+| Work | Finding | Relation to us |
+|---|---|---|
+| Wang, Pradel & Liu, "Are 'Solved Issues' in SWE-bench Really Solved Correctly?" ([arXiv 2503.15223](https://arxiv.org/abs/2503.15223), ICSE 2026) | Patches that pass the available tests can still be wrong: 7.8% of "correct" patches fail the developers' full test suite; about 29.6% of plausible patches behave differently from the reference; resolution rates are inflated by about 6.2 points | The same gap in reverse: our Tester sees only the repository's existing tests, which a wrong fix often passes |
+| SWE-Bench+ ([arXiv 2410.06992](https://arxiv.org/abs/2410.06992)) | Many suspicious fixes come from weak tests or solution leakage | Weak tests also limit what our Tester can check |
+| Self-verification of generated code ([arXiv 2405.12641](https://arxiv.org/abs/2405.12641)) | ChatGPT often judges its own incorrect code as correct; a test-report prompt barely helps for code generation | Matches our false passes: the same model fixes and verifies |
+| Stechly et al., self-verification in reasoning and planning ([arXiv 2402.08115](https://arxiv.org/abs/2402.08115), ICLR 2025) | Self-critique does not reliably catch errors and can hurt by rejecting valid answers | General reference for self-verification limits |
+| VerifierBench ([arXiv 2610.28679](https://arxiv.org/abs/2610.28679)) | "Confirmatory self-testing": agent-written tests check that the chosen solution is accepted, not that it meets the task | Our Tester's reproduction scripts share the Coder's understanding of the bug |
+| SWT-Bench ([arXiv 2406.12952](https://arxiv.org/abs/2406.12952)); TDD-Bench Verified; Agentless | Writing a reproduction test from the issue (fails before the fix, passes after) is its own hard task; Agentless generates such tests and uses them to rank candidate patches | The future-work direction for B: write the test from the issue before seeing the patch |
+
 ## 3. Budget awareness
 
 | Work | Finding | Relation to us |
