@@ -1,115 +1,194 @@
 # Diagnosing and Improving Multi-Agent Coding Teams Under a Fixed Token Budget
 
-COMSE6998-007, Fall 2026. Zhenjie Zhu, Haotian Lei, Luke Liang.
+COMSE6998-007 LLM-Based Generative AI, Fall 2026, Columbia University.
+Zhenjie Zhu (zz3558), Haotian Lei (hl3945), Luke Liang (ll3945).
 
-Do multi-agent coding teams beat one strong agent when both get the **same token budget**? This repository compares three LangGraph systems on Django bugs from SWE-bench Verified:
+Do multi-agent coding teams beat one agent when both get the **same token budget**? If not, why not, and can the
+framework fix it? This repository contains `mabench`, a harness that runs a single agent and Architect → Coder → Tester
+teams on real Django bugs from SWE-bench Verified. Every prompt, handoff and retry is charged to one shared token
+budget, and each run is scored with the official SWE-bench harness.
+
+**Final report:** [paper/report.pdf](paper/report.pdf) (LaTeX source in [paper/](paper/)).
+
+## Results in one table
+
+50 held-out Django issues (25 single-file, 25 multi-file), Gemini 3.8 Flash, 315 runs, $199 of API spend, code frozen
+at tag `v3-frozen`, with the analysis pre-registered in `docs/analysis_plan.md`.
+
+| System | 400k, all 50 | 400k single-file | 400k multi-file | 800k, 30 paired | $ per resolved (400k) |
+|---|---|---|---|---|---|
+| `single` | 21 (42%) | 13 | 8 | 14 (47%) | $1.15 |
+| `baseline` | 17 (34%) | 9 | 8 | 12 (40%) | $1.44 |
+| `improved` | **24 (48%)** | **15** | **9** | **16 (53%)** | $1.16 |
+
+- **Why the baseline team loses:** its Architect never hands off. At 400k, 28 of its 33 failures are "Architect used
+  the whole budget". Telling it to hand off in the prompt did not help.
+- **What fixes it:** budget shares and a case file that the framework enforces. The improved team solves 7 issues that
+  the baseline misses and loses none to it. The paired test gives p = 0.016, which becomes 0.063 after the
+  pre-registered Holm correction. It also uses fewer tokens: median 364k vs 402k, p < 0.001.
+- **What does not help:** having the Tester verify the fix with the same model and only the existing tests (improvement
+  B).
+
+## The systems
 
 | System | Design |
 |---|---|
-| `single` | One agent with a terminal loop and context compaction |
-| `baseline` | Architect, Coder, and Tester with free-form handoffs |
-| `improved` | The team plus structured handoffs, a shared work record, and a fix-loop limit |
+| `single` | One agent in a tool loop with context compaction |
+| `baseline` | Architect → Coder → Tester with free-form handoffs |
+| `improved` | The team with three changes, all enforced by the framework (below) |
+| `improved-no-A`, `improved-no-B` | Ablations: each drops one change group and keeps the budget shares |
+| `handoff` | Budget shares only (used during development) |
 
-Each improvement can be switched off for ablations (`improved-no-handoff`, `improved-no-record`, `improved-no-limit`). All systems share the model, sampling settings, tools, step limit, and token budget. The budget counts every prompt, handoff, and retry.
+1. **Budget-aware handoff:** each role turn gets an enforced share of the remaining budget: Architect 35%, Coder 35%,
+   Tester 30%. Unused tokens flow forward. When a role uses up its share, the framework hands off for it.
+2. **A, case file, code anchors and edit lock:** a shared record holds the root cause, the files inspected and every
+   fix attempt. The Architect's code locations are copied into the Coder's task. If the Coder has used 40% of its
+   share without editing, it may only edit until it makes a real edit.
+3. **B, verified tests and escalation:** a Tester pass counts only if the tests actually ran and exited 0. After two
+   failed rounds the team goes back to the Architect.
 
-> **Status:** the harness is built and tested offline. No experiment has been run, so this repository contains no results yet.
+All systems share the model, tools, step limit (80 LLM calls per 400k tokens) and budget.
 
-## Research questions
+## Branches
 
-1. Where does a typical multi-agent team lose performance and budget?
-2. Which targeted changes reduce those losses, and by how much?
-3. Under the same budget, how do the single agent, baseline team, and improved team compare in resolved rate, cost, and latency?
-
-## Repository layout
-
-| Path | Purpose |
+| Branch | What it holds |
 |---|---|
-| `mabench/systems.py` | The LangGraph systems |
-| `mabench/agent.py`, `tools.py`, `sandbox.py` | Shared agent loop, tools, and Docker sandbox |
-| `mabench/budget.py`, `llm.py` | Token ledger, dollar cap, and Vertex AI client |
-| `mabench/dataset.py` | Disjoint development and test issue selection |
-| `mabench/run.py`, `evaluate.py` | Experiment runner and official SWE-bench scoring |
-| `mabench/diagnose.py`, `analysis.py` | Waste metrics, statistics, and figures |
-| `mabench/demo.py` | Side-by-side live and replay viewer |
+| `main` | Project front page: this README, the final report (`paper/`), the proposal and the deliverables list. The code on `main` is still the original harness (tag `v0-harness`); the final code is at tag `v3-frozen`. |
+| `hl3945/improvements` | Development branch (Haotian): diagnosis, the three improvements, ablation systems, fairness fixes, analysis and merge tools. It also has the full documentation: `docs/experiment_log.md` (every decision and its cost), `docs/diagnosis.md`, `docs/analysis_plan.md`, `docs/test_runs.md`, `docs/gcp_setup.md`, `docs/related_work.md`. Tag **`v3-frozen`** (commit `852b4fc`) on this branch is the exact code behind every test result. |
+| `zz3558/runs` | Zhenjie's test-split results: shards 1 2 3 7, 145 runs (137 finished, 8 lost to API rate limits), $86.47. `runs/zhenjie/final_zhenjie.tgz` with its SHA-256. |
+| `ll3945/runs` | Luke's test-split results: shards 4 5 6 8, plus the phase 2 ablations for shards 9 and 10; 136 runs, $86.47. `runs/luke/final_luke.tgz` with its SHA-256. |
+| `hl3945/runs` | Haotian's test-split results: shards 9 10, 42 runs, $26.52. `runs/haotian/final_haotian.tgz` with its SHA-256. |
 
-## Installation
+Each `*/runs` branch is `v3-frozen` plus one commit that adds the archived results. Together they hold all 315 runs.
 
-Requires Python 3.10+, Git, and x86-64 Docker. On Windows, use Docker inside WSL2.
+## Step-by-step tutorial
 
-```powershell
+### 1. Install (about 5 minutes, no cost)
+
+Requires Python 3.10+ and Git. Docker (x86-64) is needed only for real runs. On Windows, run Docker inside WSL2.
+
+```bash
+git clone https://github.com/liangl5/LLMBasedGenAI_FinalProject.git
+cd LLMBasedGenAI_FinalProject
+git checkout v3-frozen            # the code that produced every result
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+source .venv/bin/activate         # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-pytest
+pytest                            # 119 offline tests pass, 1 Docker test is skipped
 ```
 
-To include the real-container test (downloads a 2.9 GB image, makes no LLM calls):
+Optional real-container test (downloads a 2.9 GB image, makes no LLM calls):
 
-```powershell
-$env:MABENCH_DOCKER = "wsl -d Ubuntu-20.04 --exec docker"
-pytest tests/test_docker_integration.py
+```bash
+MABENCH_DOCKER=docker pytest tests/test_docker_integration.py
+# Windows: $env:MABENCH_DOCKER = "wsl -d Ubuntu-20.04 --exec docker"
 ```
 
-## Try the demo at no cost
+### 2. Try the demo at no cost
 
-```powershell
+```bash
 python -m mabench.demo results/sample --sample
 ```
 
-Open <http://127.0.0.1:8765>. The sample runs are scripted and do not represent model performance.
+Open <http://127.0.0.1:8765>. This view replays scripted runs side by side and shows every tool call, handoff and
+token charge. To browse the real experiment runs instead, first do step 3 and then run
+`python -m mabench.demo results/final`.
 
-## Dataset
+### 3. Reproduce every table and figure from the archived results (no cost, no Docker)
 
-```powershell
-New-Item -ItemType Directory -Force data
-Invoke-WebRequest -Uri "https://huggingface.co/api/datasets/princeton-nlp/SWE-bench_Verified/parquet/default/test/0.parquet" -OutFile data/swebench_verified.parquet
-python -m mabench.dataset
+```bash
+git checkout origin/zz3558/runs -- runs/zhenjie
+git checkout origin/ll3945/runs -- runs/luke
+git checkout origin/hl3945/runs -- runs/haotian
+for n in zhenjie luke haotian; do
+  sha256sum -c <(sed "s#  #  runs/$n/#" runs/$n/final_$n.tgz.sha256)   # verify the archive
+  mkdir -p tmp_$n && tar xzf runs/$n/final_$n.tgz -C tmp_$n && mv tmp_$n/final results/final_$n && rmdir tmp_$n
+done
+python -m mabench.merge results/final_zhenjie results/final_luke results/final_haotian --out results/final
+python -m mabench.analysis results/final    # primary_tests.csv, summary.csv, paired_tests.csv, figures
+python -m mabench.diagnose results/final    # per-run mechanism metrics and failure labels
 ```
 
-SWE-bench Verified has 231 Django issues: 199 single-file and 32 multi-file. The manifest takes 7 development and 25 test issues per category, chosen by a hash of the issue ID. All design decisions must use `dev` only.
+`mabench.merge` refuses runs from different commits or prompt versions, and duplicate runs. It should print
+`315 runs from 3 folders, commit 852b4fc..., spend $199.46`. The outputs are in `results/final/analysis/`.
+`results/` is git-ignored. On Windows, `tar` is built in; run the loop in Git Bash or WSL.
 
-## Running experiments
+### 4. Get the dataset (only for new runs)
 
-**Paid runs are locked.** A run needs `--paid`, a dollar cap, token prices, and `MABENCH_CREDIT_CONFIRMED=1`. Without `--paid`, the command only prints the run count and worst-case cost.
+```bash
+mkdir -p data
+curl -L -o data/swebench_verified.parquet \
+  "https://huggingface.co/api/datasets/princeton-nlp/SWE-bench_Verified/parquet/default/test/0.parquet"
+python -m mabench.dataset   # rebuilds data/manifest.json (already committed)
+```
 
-```powershell
-# 1. Preview
-python -m mabench.run --split dev --per-category 3 --budgets 50000 100000 200000 --exp results/pilot --usd-in <IN> --usd-out <OUT>
+The manifest holds 14 development issues and 50 test issues, chosen by a hash of the issue ID. Design decisions use
+`dev` only.
 
-# 2. Pilot, only after the credit is confirmed
-$env:MABENCH_CREDIT_CONFIRMED = "1"
-python -m mabench.run --split dev --per-category 3 --budgets 50000 100000 200000 --exp results/pilot `
-  --model <MODEL> --usd-in <IN> --usd-out <OUT> --usd-cap 10 --paid --docker "wsl -d Ubuntu-20.04 --exec docker"
+### 5. Set up Google Cloud (only for paid runs)
 
-# 3. Diagnose the baseline
+Follow `docs/gcp_setup.md` (on `v3-frozen`). It covers redeeming the course credit, the project and budget alert,
+Vertex AI, a VM with no public IP (IAP for SSH, Cloud NAT for outbound traffic), Docker, the gcloud configuration
+`genai-final`, and the checks to run before spending anything.
+
+### 6. Run experiments (paid)
+
+Paid runs are locked by default. A run needs `--paid`, a dollar cap, token prices, `MABENCH_CREDIT_CONFIRMED=1`,
+`MABENCH_PROJECT=<your project id>` and a clean checkout. Every result records its commit and prompt version.
+Without `--paid`, the command only prints the run count and the worst-case cost.
+
+```bash
+# Preview: prints run count and worst-case cost, makes no calls
+python -m mabench.run --split dev --systems single baseline improved --budgets 400000 --exp results/pilot \
+  --usd-in 1.50 --usd-out 7.50
+
+# A development run
+export MABENCH_CREDIT_CONFIRMED=1 MABENCH_PROJECT=<project-id>
+python -m mabench.run --split dev --systems single baseline improved --budgets 400000 --exp results/pilot \
+  --model gemini-3.8-flash --usd-in 1.50 --usd-out 7.50 --usd-cached 0.15 --usd-cap 20 --paid --docker docker --workers 4
+python -m mabench.evaluate results/pilot     # official SWE-bench scoring (Linux/WSL, pip install -e ".[eval]")
 python -m mabench.diagnose results/pilot
 
-# 4. Final matrix, using the two chosen improvements
-python -m mabench.run --split test --systems single baseline improved improved-no-handoff improved-no-record `
-  --budgets <B1> <B2> <B3> --exp results/final --model <MODEL> --usd-in <IN> --usd-out <OUT> --usd-cap <CAP> --paid `
-  --docker "wsl -d Ubuntu-20.04 --exec docker"
-
-# 5. Score inside WSL with Python 3.10+ and `pip install -e ".[eval]"`
-python -m mabench.evaluate results/final
-
-# 6. Tables and figures
-python -m mabench.analysis results/final
+# The test split, as we ran it: one phase on your shards with your cap (docs/test_runs.md)
+bash scripts/run_phase.sh 1 "4 5 6 8" 90     # runs, scores, prints progress; refuses any commit but v3-frozen
+python -m mabench.progress results/final     # finished / failed / resolved per system and budget, spend
 ```
 
-Rerunning a command skips finished issues and retries failed ones. Spending is logged per LLM call in `spend.jsonl`, so the cap holds across restarts.
+A rerun skips finished issues and retries failed ones. Spending is logged per LLM call in `spend.jsonl`, so the cap
+holds across restarts. A run costs about $0.55 at 400k and $0.80 at 800k.
 
-## Statistics
+### 7. Statistics
 
-Resolved rates are compared on the same issues with exact McNemar tests, token use with Wilcoxon signed-rank tests, and p-values are Holm-corrected.
+Resolved rates are compared on the same issues with exact McNemar tests, and token use with Wilcoxon signed-rank
+tests. The six pre-registered primary tests are Holm-corrected (`docs/analysis_plan.md`).
+
+## Repository layout (at `v3-frozen`)
+
+| Path | Purpose |
+|---|---|
+| `mabench/systems.py`, `config.py` | LangGraph systems and their feature flags |
+| `mabench/agent.py`, `tools.py`, `sandbox.py` | Shared agent loop, tools, Docker sandbox |
+| `mabench/budget.py`, `llm.py` | Token ledger, dollar cap, Vertex AI client |
+| `mabench/dataset.py`, `run.py`, `evaluate.py` | Issue selection, runner (with `--shard`), official scoring |
+| `mabench/diagnose.py`, `analysis.py` | Mechanism metrics, failure labels, statistics, figures |
+| `mabench/merge.py`, `progress.py`, `provenance.py` | Merging machines' results, progress, commit/prompt records |
+| `mabench/demo.py` | Side-by-side live and replay viewer |
+| `scripts/run_phase.sh` | Runs one test-split phase on given shards |
+| `reports/diagnose*/` | Development-split diagnosis summaries |
+| `docs/` | Experiment log, diagnosis, analysis plan, run plan, cloud setup, related work |
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| `paid calls are locked` | Intended until the credit is confirmed |
-| `refusing project` | Only the configured class project is allowed |
-| `gcloud` reauthentication error | `$env:CLOUDSDK_ACTIVE_CONFIG_NAME="genai-final"; gcloud auth login` |
-| Vertex HTTP 404 | The model is unavailable in that project or location |
+| `paid calls are locked` | Intended. Set `MABENCH_CREDIT_CONFIRMED=1` only once the credit is confirmed |
+| `refusing project` | Set `MABENCH_PROJECT` to the one GCP project that paid runs may bill |
+| `paid runs need a clean git checkout` / `not on the frozen code` | Run `git checkout v3-frozen` and make sure `git status --short` prints nothing |
+| `gcloud` reauthentication error | On the VM, use the service account (`docs/gcp_setup.md` step 7); on a laptop, `gcloud auth login` |
+| Vertex HTTP 404 | The model is not available in that project or location; use location `global` |
+| Vertex HTTP 429 | Rate limit; rerun the same command to retry the failed runs, or lower `--workers` |
+| `KeyError: 'image'` when scoring | Score against `SWE-bench/SWE-bench_Verified` (already the default at `v3-frozen`) |
 | Docker commands fail on Windows | Use `--exec` in the WSL command so quoting is preserved |
-| Disk fills up | Images are about 2.9 GB each. Run `docker image prune -a` between batches |
+| Disk fills up | Images are about 2.9 GB each; run `docker image prune -a` between batches |
 | A run shows `error.json` | Read the error, then rerun the same command to retry it |
+| `merge` refuses a folder | It mixes commits or prompt versions, has duplicates or is unscored; run `mabench.evaluate` on it first |
