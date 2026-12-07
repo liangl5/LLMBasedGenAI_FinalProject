@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-16032",
+  "system": "improved-no-B",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\nindex 8419dc0d54..6f77aedc7e 100644\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -266,9 +266,11 @@ class Query(BaseExpression):\n     @property\n     def has_select_fields(self):\n         return bool(\n-            self.select or self.annotation_select_mask or self.extra_select_mask\n+            self.select\n+            or (not self.default_cols and (self.annotation_select_mask or self.extra_select_mask))\n         )\n \n+\n     @cached_property\n     def base_table(self):\n         for alias in self.alias_map:\n",
+  "tokens": 401654,
+  "input_tokens": 382604,
+  "output_tokens": 19050,
+  "cached_tokens": 40101,
+  "by_role": {
+    "architect": 159936,
+    "coder": 184277,
+    "tester": 57441
+  },
+  "llm_calls": 54,
+  "max_steps": 80,
+  "tool_calls": 53,
+  "fix_loops": 1,
+  "rediagnoses": 0,
+  "latency_s": 1322.482,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "e7dcc7a6",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": false,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T05:12:59+00:00",
+  "category": "multi"
+}

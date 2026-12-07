@@ -1,0 +1,36 @@
+{
+  "instance_id": "django__django-14373",
+  "system": "single",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/utils/dateformat.py b/django/utils/dateformat.py\nindex 38e89c47bb..4833b5af2c 100644\n--- a/django/utils/dateformat.py\n+++ b/django/utils/dateformat.py\n@@ -313,8 +313,8 @@ class DateFormat(TimeFormat):\n         return '%02d' % (self.data.year % 100)\n \n     def Y(self):\n-        \"Year, 4 digits; e.g. '1999'\"\n-        return self.data.year\n+        \"\"\"Year, 4 digits with leading zeros; e.g. '1999'.\"\"\"\n+        return '%04d' % self.data.year\n \n     def z(self):\n         \"\"\"Day of the year, i.e. 1 to 366.\"\"\"\ndiff --git a/docs/ref/templates/builtins.txt b/docs/ref/templates/builtins.txt\nindex 1dd554aa13..dc7fc33b8e 100644\n--- a/docs/ref/templates/builtins.txt\n+++ b/docs/ref/templates/builtins.txt\n@@ -1367,7 +1367,7 @@ Format character  Description                               Example output\n ``t``             Number of days in the given month.        ``28`` to ``31``\n **Year**\n ``y``             Year, 2 digits with leading zeros.        ``'00'`` to ``'99'``\n-``Y``             Year, 4 digits.                           ``'1999'``\n+``Y``             Year, 4 digits with leading zeros.        ``'1999'``\n ``L``             Boolean for whether it's a leap year.     ``True`` or ``False``\n ``o``             ISO-8601 week-numbering year,             ``'1999'``\n                   corresponding to the ISO-8601 week\n",
+  "tokens": 211859,
+  "input_tokens": 202913,
+  "output_tokens": 8946,
+  "cached_tokens": 38870,
+  "by_role": {
+    "single": 211859
+  },
+  "llm_calls": 31,
+  "max_steps": 80,
+  "tool_calls": 30,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 139.312,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ae749257",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": false,
+    "role_budget": false,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-04T03:09:10+00:00",
+  "category": "single"
+}

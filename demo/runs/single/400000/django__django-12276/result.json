@@ -1,0 +1,36 @@
+{
+  "instance_id": "django__django-12276",
+  "system": "single",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/forms/widgets.py b/django/forms/widgets.py\nindex 338d54d72f..40ac1d3162 100644\n--- a/django/forms/widgets.py\n+++ b/django/forms/widgets.py\n@@ -387,6 +387,9 @@ class FileInput(Input):\n     def value_omitted_from_data(self, data, files, name):\n         return name not in files\n \n+    def use_required_attribute(self, initial):\n+        return super().use_required_attribute(initial) and not initial\n+\n \n FILE_INPUT_CONTRADICTION = object()\n \n@@ -451,9 +454,6 @@ class ClearableFileInput(FileInput):\n             return False\n         return upload\n \n-    def use_required_attribute(self, initial):\n-        return super().use_required_attribute(initial) and not initial\n-\n     def value_omitted_from_data(self, data, files, name):\n         return (\n             super().value_omitted_from_data(data, files, name) and\n",
+  "tokens": 204910,
+  "input_tokens": 200257,
+  "output_tokens": 4653,
+  "cached_tokens": 21769,
+  "by_role": {
+    "single": 204910
+  },
+  "llm_calls": 34,
+  "max_steps": 80,
+  "tool_calls": 33,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 95.233,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ae749257",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": false,
+    "role_budget": false,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-04T03:48:59+00:00",
+  "category": "single"
+}

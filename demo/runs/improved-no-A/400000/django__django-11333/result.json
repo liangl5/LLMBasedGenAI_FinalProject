@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-11333",
+  "system": "improved-no-A",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/urls/resolvers.py b/django/urls/resolvers.py\nindex 247e3680c0..32b4049fbc 100644\n--- a/django/urls/resolvers.py\n+++ b/django/urls/resolvers.py\n@@ -64,10 +64,18 @@ class ResolverMatch:\n \n \n @functools.lru_cache(maxsize=None)\n+def _get_cached_resolver(urlconf=None):\n+    return URLResolver(RegexPattern(r'^/'), urlconf)\n+\n+\n def get_resolver(urlconf=None):\n     if urlconf is None:\n         urlconf = settings.ROOT_URLCONF\n-    return URLResolver(RegexPattern(r'^/'), urlconf)\n+    return _get_cached_resolver(urlconf)\n+\n+\n+get_resolver.cache_clear = _get_cached_resolver.cache_clear\n+get_resolver.cache_info = _get_cached_resolver.cache_info\n \n \n @functools.lru_cache(maxsize=None)\n",
+  "tokens": 316356,
+  "input_tokens": 298972,
+  "output_tokens": 17384,
+  "cached_tokens": 42190,
+  "by_role": {
+    "architect": 156439,
+    "coder": 144191,
+    "tester": 15726
+  },
+  "llm_calls": 54,
+  "max_steps": 80,
+  "tool_calls": 52,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 374.191,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "c3825fdc",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-03T04:11:37+00:00",
+  "category": "multi"
+}

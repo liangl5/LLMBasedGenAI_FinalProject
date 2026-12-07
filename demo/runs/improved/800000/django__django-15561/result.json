@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-15561",
+  "system": "improved",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/db/backends/base/schema.py b/django/db/backends/base/schema.py\nindex 9d6952df21..85d53e3b1a 100644\n--- a/django/db/backends/base/schema.py\n+++ b/django/db/backends/base/schema.py\n@@ -1378,6 +1378,7 @@ class BaseDatabaseSchemaEditor:\n         # - adding only a db_column and the column name is not changed\n         non_database_attrs = [\n             \"blank\",\n+            \"choices\",\n             \"db_column\",\n             \"editable\",\n             \"error_messages\",\n",
+  "tokens": 391251,
+  "input_tokens": 379085,
+  "output_tokens": 12166,
+  "cached_tokens": 75501,
+  "by_role": {
+    "architect": 298291,
+    "coder": 10654,
+    "tester": 82306
+  },
+  "llm_calls": 60,
+  "max_steps": 160,
+  "tool_calls": 57,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 375.752,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-03T05:52:32+00:00",
+  "category": "multi"
+}

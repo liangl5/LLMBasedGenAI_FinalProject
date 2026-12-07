@@ -1,0 +1,37 @@
+{
+  "instance_id": "django__django-12325",
+  "system": "baseline",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/db/models/base.py b/django/db/models/base.py\nindex 8ea6c05ef9..f47daffbd8 100644\n--- a/django/db/models/base.py\n+++ b/django/db/models/base.py\n@@ -204,7 +204,12 @@ class ModelBase(type):\n             for field in base._meta.local_fields:\n                 if isinstance(field, OneToOneField):\n                     related = resolve_relation(new_class, field.remote_field.model)\n-                    parent_links[make_model_tuple(related)] = field\n+                    parent_key = make_model_tuple(related)\n+                    if parent_key not in parent_links or (\n+                        field.remote_field.parent_link\n+                        and not parent_links[parent_key].remote_field.parent_link\n+                    ):\n+                        parent_links[parent_key] = field\n \n         # Track fields inherited from base models.\n         inherited_attributes = set()\n",
+  "tokens": 808741,
+  "input_tokens": 765607,
+  "output_tokens": 43134,
+  "cached_tokens": 231575,
+  "by_role": {
+    "architect": 677952,
+    "coder": 130789
+  },
+  "llm_calls": 57,
+  "max_steps": 160,
+  "tool_calls": 56,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 449.239,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ffc357b6",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": false,
+    "role_budget": false,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-04T01:16:14+00:00",
+  "category": "multi"
+}

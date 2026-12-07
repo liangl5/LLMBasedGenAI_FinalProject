@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-15695",
+  "system": "improved",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/db/migrations/operations/models.py b/django/db/migrations/operations/models.py\nindex d17232e4ec..696754260e 100755\n--- a/django/db/migrations/operations/models.py\n+++ b/django/db/migrations/operations/models.py\n@@ -968,7 +968,7 @@ class RenameIndex(IndexOperation):\n     def database_backwards(self, app_label, schema_editor, from_state, to_state):\n         if self.old_fields:\n             # Backward operation with unnamed index is a no-op.\n-            return\n+            pass\n \n         self.new_name_lower, self.old_name_lower = (\n             self.old_name_lower,\n",
+  "tokens": 399215,
+  "input_tokens": 379372,
+  "output_tokens": 19843,
+  "cached_tokens": 37322,
+  "by_role": {
+    "architect": 149926,
+    "coder": 233205,
+    "tester": 16084
+  },
+  "llm_calls": 44,
+  "max_steps": 80,
+  "tool_calls": 41,
+  "fix_loops": 2,
+  "rediagnoses": 1,
+  "latency_s": 231.472,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T03:39:25+00:00",
+  "category": "single"
+}

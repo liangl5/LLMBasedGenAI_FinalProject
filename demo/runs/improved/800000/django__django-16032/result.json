@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-16032",
+  "system": "improved",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\nindex 8419dc0d54..098b99bce0 100644\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -265,6 +265,7 @@ class Query(BaseExpression):\n \n     @property\n     def has_select_fields(self):\n+        # Check if select fields are set.\n         return bool(\n             self.select or self.annotation_select_mask or self.extra_select_mask\n         )\n",
+  "tokens": 798045,
+  "input_tokens": 761246,
+  "output_tokens": 36799,
+  "cached_tokens": 202809,
+  "by_role": {
+    "architect": 307198,
+    "coder": 406931,
+    "tester": 83916
+  },
+  "llm_calls": 89,
+  "max_steps": 160,
+  "tool_calls": 86,
+  "fix_loops": 2,
+  "rediagnoses": 1,
+  "latency_s": 595.089,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T06:33:31+00:00",
+  "category": "multi"
+}

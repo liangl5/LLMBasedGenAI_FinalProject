@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-12406",
+  "system": "improved",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/forms/models.py b/django/forms/models.py\nindex dafc11f995..cd73f3e340 100644\n--- a/django/forms/models.py\n+++ b/django/forms/models.py\n@@ -13,7 +13,7 @@ from django.forms.forms import BaseForm, DeclarativeFieldsMetaclass\n from django.forms.formsets import BaseFormSet, formset_factory\n from django.forms.utils import ErrorList\n from django.forms.widgets import (\n-    HiddenInput, MultipleHiddenInput, SelectMultiple,\n+    HiddenInput, MultipleHiddenInput, RadioSelect, SelectMultiple,\n )\n from django.utils.text import capfirst, get_text_list\n from django.utils.translation import gettext, gettext_lazy as _\n@@ -1196,6 +1196,14 @@ class ModelChoiceField(ChoiceField):\n             self, required=required, widget=widget, label=label,\n             initial=initial, help_text=help_text, **kwargs\n         )\n+        if (required and (initial is not None)) or (\n+            self.empty_label == \"---------\" and self.required and (\n+                isinstance(self.widget, RadioSelect) or (\n+                    isinstance(self.widget, type) and issubclass(self.widget, RadioSelect)\n+                )\n+            )\n+        ):\n+            self.empty_label = None\n         self.queryset = queryset\n         self.limit_choices_to = limit_choices_to   # limit the queryset later.\n         self.to_field_name = to_field_name\n",
+  "tokens": 802045,
+  "input_tokens": 761051,
+  "output_tokens": 40994,
+  "cached_tokens": 190085,
+  "by_role": {
+    "architect": 304045,
+    "coder": 369626,
+    "tester": 128374
+  },
+  "llm_calls": 82,
+  "max_steps": 160,
+  "tool_calls": 81,
+  "fix_loops": 2,
+  "rediagnoses": 1,
+  "latency_s": 565.37,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-03T05:36:31+00:00",
+  "category": "multi"
+}

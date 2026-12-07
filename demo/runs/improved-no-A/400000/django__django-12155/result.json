@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-12155",
+  "system": "improved-no-A",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/contrib/admindocs/utils.py b/django/contrib/admindocs/utils.py\nindex 4c0e7e2a56..94c5fc8546 100644\n--- a/django/contrib/admindocs/utils.py\n+++ b/django/contrib/admindocs/utils.py\n@@ -1,6 +1,7 @@\n \"Misc. utility functions/classes for admin documentation generator.\"\n \n import re\n+import sys\n from email.errors import HeaderParseError\n from email.parser import HeaderParser\n \n@@ -34,7 +35,7 @@ def trim_docstring(docstring):\n         return ''\n     # Convert tabs to spaces and split into lines\n     lines = docstring.expandtabs().splitlines()\n-    indent = min(len(line) - len(line.lstrip()) for line in lines if line.lstrip())\n+    indent = min((len(line) - len(line.lstrip()) for line in lines[1:] if line.lstrip()), default=sys.maxsize)\n     trimmed = [lines[0].lstrip()] + [line[indent:].rstrip() for line in lines[1:]]\n     return \"\\n\".join(trimmed).strip()\n \n",
+  "tokens": 310357,
+  "input_tokens": 290823,
+  "output_tokens": 19534,
+  "cached_tokens": 36659,
+  "by_role": {
+    "architect": 159504,
+    "coder": 84494,
+    "tester": 66359
+  },
+  "llm_calls": 49,
+  "max_steps": 80,
+  "tool_calls": 46,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 351.577,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "c3825fdc",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-03T04:46:08+00:00",
+  "category": "multi"
+}

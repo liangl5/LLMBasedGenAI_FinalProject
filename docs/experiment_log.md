@@ -489,3 +489,34 @@ One entry per design change, experiment run, or decision. Format and rules: `doc
   tokens but more dollars per run (median $0.58 vs $0.49) because its cache hit share is 14% vs 34–37%.
 - Failures of unresolved runs at 400k: baseline 28 of 33 are "Architect used the budget"; improved has none, and its
   failures are mostly incomplete or wrong fixes; single mostly makes no source edit (22 of 29).
+
+## 2026-12-06: Demo viewer for the final presentation
+
+- After the freeze, only the demo changed; no system, prompt or analysis code. `FakeLLM` and `run_sample` gained an
+  optional per-call `delay` (default 0, so tests and earlier runs behave the same) so a scripted run can be watched.
+- `mabench/demo.py` and `demo.html` rewritten: replay of recorded runs side by side on a shared token clock (role
+  budget bars, share markers, forced handoffs, edits, test results, final patch, official verdict), a **Run live**
+  button that runs the real framework on the scripted sample bug in the background, and several results folders at
+  once. The viewer needs only the standard library.
+- `demo/runs` bundles what the demo reads, built with `python -m mabench.demo --export results/final`: all 315
+  `result.json`, `resolved.json`, and the traces of the four showcase bugs in `demo/showcase.json` (28 traces,
+  2.8 MB): django-14122 (win), django-12406 (Tester false pass), django-12155 at 800k (more budget does not help
+  the baseline), django-14315 (the one bug only the single agent solved at 400k). Checked for private data.
+- `tests/test_demo.py`: data access, path safety, verdicts, the bundle reproduces 24/21/17 of 50 at 400k, and a
+  server smoke test that starts the live run. Suite: 126 passed, 1 skipped.
+- Demo script with timings and fallbacks: `docs/demo_script.md`.
+- Added a live official check: the button runs `swebench.harness.run_evaluation` on one recorded patch in the
+  background (`Grade` in `mabench/demo.py`) and shows the harness steps and the FAIL_TO_PASS and PASS_TO_PASS counts.
+  New showcase bug django-11532 (gold patch touches 5 files; baseline empty patch; improved edits 2 files). On the
+  arm64 laptop with the x86_64 image under emulation, three checks of recorded patches (single, improved, improved
+  offline) each took 27 to 29 seconds and all gave resolved, 1/1 FAIL_TO_PASS and 148/148 PASS_TO_PASS, matching
+  `resolved.json`. Bundle rebuilt: 315 results, 36 traces, 3.2 MB.
+- **Run live** now replays django-11532 (`mabench/replay.py`): the real framework runs again in the official image
+  with `ReplayLLM`, which returns each recorded reply with its recorded token counts. Long tool arguments are stored
+  shortened in traces (300 characters); this only affected scratch files, never source edits (checked). The improved
+  run's scratch script is recovered from the Tester's `cat` output; two baseline scratch edits and one command could
+  not be and fail in the replay. Three systems in parallel took 26 seconds with no delay (about 40 with the 0.3 s
+  per call used on screen). Compared with the recorded traces: same event kinds and roles in order for all three,
+  same tokens (420,685 / 418,675 / 399,741), same patches, same tool success except the one baseline scratch edit.
+  The live improved patch then scored resolved with the official harness (1/1, 148/148). Suite: 131 passed,
+  1 skipped.

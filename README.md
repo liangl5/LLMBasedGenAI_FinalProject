@@ -63,11 +63,29 @@ pytest tests/test_docker_integration.py
 
 ## Try the demo at no cost
 
-```powershell
-python -m mabench.demo results/sample --sample
+```bash
+python -m mabench.demo
 ```
 
-Open <http://127.0.0.1:8765>. The sample runs are scripted and do not represent model performance.
+Open <http://127.0.0.1:8765>. The viewer needs only the Python standard library and works offline.
+
+- **Replay:** picks one of five showcase bugs from the test split (`demo/showcase.json`) and replays the recorded
+  runs of the single agent, the baseline team and the improved team side by side on a shared token clock: role
+  budgets, forced handoffs, edits, test runs, the final patch and the official SWE-bench verdict. Every number on
+  the page is read from the trace, result and verdict files in `demo/runs`; nothing is hard-coded.
+- **Run live:** runs the real framework again now on a harder bug (django-11532, gold fix in 5 files) inside its
+  official Docker image, one thread per system. Every search, edit and test command runs now; only the model is
+  replaced by the replies it gave in the recorded run (`mabench/replay.py`), so there are no model calls and no cost.
+  The replay reproduces the recorded runs event for event (same token counts, handoffs and patch). It needs
+  `pip install -e ".[eval]"`, Docker and the issue's image; `--live-sample` uses a tiny scripted bug instead.
+- **Check this patch with the official tests now:** runs the official SWE-bench harness on a recorded patch and shows
+  its steps and result (tests for the bug that now pass, existing tests that still pass). It needs
+  `pip install -e ".[eval]"`, Docker and the issue's image; for django-11532 it takes about 30 seconds on an M-series
+  Mac and reproduces the recorded verdict.
+- `python -m mabench.demo results/final` shows every run of the merged experiment instead of the bundle, and
+  `python -m mabench.demo --export results/final` rebuilds `demo/runs` from it.
+- Keys: <kbd>Space</kbd> play or pause, <kbd>R</kbd> replay, <kbd>E</kbd> jump to the result. The 4-minute demo
+  script is in `docs/demo_script.md`.
 
 ## Dataset
 

@@ -1,0 +1,36 @@
+{
+  "instance_id": "django__django-16502",
+  "system": "single",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/core/servers/basehttp.py b/django/core/servers/basehttp.py\nindex fef5532e58..0653d694cc 100644\n--- a/django/core/servers/basehttp.py\n+++ b/django/core/servers/basehttp.py\n@@ -147,6 +147,19 @@ class ServerHandler(simple_server.ServerHandler):\n         self.get_stdin().read()\n         super().close()\n \n+    def finish_response(self):\n+        if self.environ.get(\"REQUEST_METHOD\") == \"HEAD\":\n+            try:\n+                self.finish_content()\n+            except:\n+                if hasattr(self.result, \"close\"):\n+                    self.result.close()\n+                raise\n+            else:\n+                self.close()\n+            return\n+        super().finish_response()\n+\n \n class WSGIRequestHandler(simple_server.WSGIRequestHandler):\n     protocol_version = \"HTTP/1.1\"\n",
+  "tokens": 806600,
+  "input_tokens": 769202,
+  "output_tokens": 37398,
+  "cached_tokens": 338535,
+  "by_role": {
+    "single": 806600
+  },
+  "llm_calls": 57,
+  "max_steps": 160,
+  "tool_calls": 55,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 425.695,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ae749257",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": false,
+    "role_budget": false,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-04T07:15:19+00:00",
+  "category": "single"
+}

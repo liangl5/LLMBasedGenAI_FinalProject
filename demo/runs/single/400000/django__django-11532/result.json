@@ -1,0 +1,36 @@
+{
+  "instance_id": "django__django-11532",
+  "system": "single",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/core/mail/utils.py b/django/core/mail/utils.py\nindex d18dfe4667..f2387c394a 100644\n--- a/django/core/mail/utils.py\n+++ b/django/core/mail/utils.py\n@@ -13,7 +13,7 @@ class CachedDnsName:\n \n     def get_fqdn(self):\n         if not hasattr(self, '_fqdn'):\n-            self._fqdn = socket.getfqdn()\n+            self._fqdn = socket.getfqdn().encode('idna').decode('ascii')\n         return self._fqdn\n \n \n",
+  "tokens": 420685,
+  "input_tokens": 395652,
+  "output_tokens": 25033,
+  "cached_tokens": 186804,
+  "by_role": {
+    "single": 420685
+  },
+  "llm_calls": 37,
+  "max_steps": 80,
+  "tool_calls": 36,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 220.326,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ae749257",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": false,
+    "role_budget": false,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-04T03:12:20+00:00",
+  "category": "multi"
+}

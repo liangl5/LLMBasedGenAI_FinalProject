@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-13410",
+  "system": "baseline",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/core/files/locks.py b/django/core/files/locks.py\nindex c46b00b905..4938347ea7 100644\n--- a/django/core/files/locks.py\n+++ b/django/core/files/locks.py\n@@ -107,9 +107,15 @@ else:\n             return True\n     else:\n         def lock(f, flags):\n-            ret = fcntl.flock(_fd(f), flags)\n-            return ret == 0\n+            try:\n+                fcntl.flock(_fd(f), flags)\n+                return True\n+            except OSError:\n+                return False\n \n         def unlock(f):\n-            ret = fcntl.flock(_fd(f), fcntl.LOCK_UN)\n-            return ret == 0\n+            try:\n+                fcntl.flock(_fd(f), fcntl.LOCK_UN)\n+                return True\n+            except OSError:\n+                return False\n",
+  "tokens": 194993,
+  "input_tokens": 187533,
+  "output_tokens": 7460,
+  "cached_tokens": 0,
+  "by_role": {
+    "architect": 103528,
+    "coder": 14269,
+    "tester": 77196
+  },
+  "llm_calls": 53,
+  "max_steps": 80,
+  "tool_calls": 50,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 174.27,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ffc357b6",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": false,
+    "role_budget": false,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-03T03:39:32+00:00",
+  "category": "single"
+}

@@ -46,7 +46,7 @@ def script(system: str) -> list:
             call("read_file", path="calc.py"), FIX, call("finish", summary=HANDOFF), *verify, PASS]
 
 
-def run_sample(out_dir, systems=("single", "baseline", "improved"), budget=20_000) -> list:
+def run_sample(out_dir, systems=("single", "baseline", "improved"), budget=20_000, delay: float = 0.0) -> list:
     results = []
     for system in systems:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -54,7 +54,7 @@ def run_sample(out_dir, systems=("single", "baseline", "improved"), budget=20_00
             cfg = RunConfig(system, budget, "scripted")
             cell = Path(out_dir) / system / str(budget) / ISSUE["instance_id"]
             trace = Trace(cell / "trace.jsonl")
-            result = run_system(cfg, ISSUE, FakeLLM(script(system)), sandbox, trace, Ledger(budget, cfg.max_steps))
+            result = run_system(cfg, ISSUE, FakeLLM(script(system), delay), sandbox, trace, Ledger(budget, cfg.max_steps))
             trace.close()
             (cell / "result.json").write_text(json.dumps(result, indent=2))
             results.append(result)

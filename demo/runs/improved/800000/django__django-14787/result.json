@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-14787",
+  "system": "improved",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/utils/decorators.py b/django/utils/decorators.py\nindex 5c9a5d01c7..6d2548656c 100755\n--- a/django/utils/decorators.py\n+++ b/django/utils/decorators.py\n@@ -38,6 +38,7 @@ def _multi_decorate(decorators, method):\n         # 'func'. Also, wrap method.__get__() in a function because new\n         # attributes can't be set on bound method objects, only on functions.\n         bound_method = partial(method.__get__(self, type(self)))\n+        update_wrapper(bound_method, method.__get__(self, type(self)))\n         for dec in decorators:\n             bound_method = dec(bound_method)\n         return bound_method(*args, **kwargs)\n",
+  "tokens": 648967,
+  "input_tokens": 614880,
+  "output_tokens": 34087,
+  "cached_tokens": 266848,
+  "by_role": {
+    "architect": 318937,
+    "coder": 278224,
+    "tester": 51806
+  },
+  "llm_calls": 65,
+  "max_steps": 160,
+  "tool_calls": 64,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 362.412,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T06:52:15+00:00",
+  "category": "single"
+}

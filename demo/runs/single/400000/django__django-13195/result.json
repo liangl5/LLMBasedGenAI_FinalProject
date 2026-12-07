@@ -1,0 +1,36 @@
+{
+  "instance_id": "django__django-13195",
+  "system": "single",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/http/response.py b/django/http/response.py\nindex e00bcacefb..185b854124 100644\n--- a/django/http/response.py\n+++ b/django/http/response.py\n@@ -210,13 +210,14 @@ class HttpResponseBase:\n         value = signing.get_cookie_signer(salt=key + salt).sign(value)\n         return self.set_cookie(key, value, **kwargs)\n \n-    def delete_cookie(self, key, path='/', domain=None):\n+    def delete_cookie(self, key, path='/', domain=None, samesite=None):\n         # Most browsers ignore the Set-Cookie header if the cookie name starts\n         # with __Host- or __Secure- and the cookie doesn't use the secure flag.\n         secure = key.startswith(('__Secure-', '__Host-'))\n         self.set_cookie(\n             key, max_age=0, path=path, domain=domain, secure=secure,\n             expires='Thu, 01 Jan 1970 00:00:00 GMT',\n+            samesite=samesite,\n         )\n \n     # Common methods used by subclasses\n",
+  "tokens": 400783,
+  "input_tokens": 386060,
+  "output_tokens": 14723,
+  "cached_tokens": 177888,
+  "by_role": {
+    "single": 400783
+  },
+  "llm_calls": 39,
+  "max_steps": 80,
+  "tool_calls": 39,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 241.036,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ae749257",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": false,
+    "role_budget": false,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-03T03:35:59+00:00",
+  "category": "multi"
+}

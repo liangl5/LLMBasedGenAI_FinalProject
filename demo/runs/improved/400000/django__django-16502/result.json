@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-16502",
+  "system": "improved",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/core/servers/basehttp.py b/django/core/servers/basehttp.py\nindex fef5532e58..31469b0104 100644\n--- a/django/core/servers/basehttp.py\n+++ b/django/core/servers/basehttp.py\n@@ -113,6 +113,15 @@ class ThreadedWSGIServer(socketserver.ThreadingMixIn, WSGIServer):\n class ServerHandler(simple_server.ServerHandler):\n     http_version = \"1.1\"\n \n+    def finish_response(self):\n+        if self.environ.get(\"REQUEST_METHOD\") == \"HEAD\":\n+            try:\n+                self.send_headers()\n+            finally:\n+                self.close()\n+            return\n+        super().finish_response()\n+\n     def __init__(self, stdin, stdout, stderr, environ, **kwargs):\n         \"\"\"\n         Use a LimitedStream so that unread request data will be ignored at\n",
+  "tokens": 399031,
+  "input_tokens": 377725,
+  "output_tokens": 21306,
+  "cached_tokens": 62219,
+  "by_role": {
+    "architect": 159921,
+    "coder": 192424,
+    "tester": 46686
+  },
+  "llm_calls": 54,
+  "max_steps": 80,
+  "tool_calls": 53,
+  "fix_loops": 1,
+  "rediagnoses": 0,
+  "latency_s": 388.461,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T03:58:17+00:00",
+  "category": "single"
+}

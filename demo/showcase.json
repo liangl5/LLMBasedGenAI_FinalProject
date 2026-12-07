@@ -1,0 +1,32 @@
+[
+  {
+    "instance": "django__django-14122",
+    "budget": "400000",
+    "title": "A win: the framework forces the handoff",
+    "note": "The baseline Architect explores until the budget is gone and the patch is empty. The improved team hands off at the Architect's 140k share, the Coder makes a one-line fix and the official tests pass."
+  },
+  {
+    "instance": "django__django-11532",
+    "budget": "400000",
+    "title": "A harder bug: the fix spans several files",
+    "note": "Emails crash when the computer's name has non-ASCII characters. The reference fix touches five files. The baseline Architect explores until the budget is gone and the patch is empty. The improved Coder converts the domain to ASCII in two places, and the official tests pass. Press the check button to run the official SWE-bench tests on this patch now."
+  },
+  {
+    "instance": "django__django-12406",
+    "budget": "400000",
+    "title": "A failure: the Tester passes an incomplete fix",
+    "note": "The improved Coder changes one of the two files that need a change. The Tester runs 606 existing tests, they pass, and it reports the fix as verified. The official tests still fail. This is why improvement B did not help."
+  },
+  {
+    "instance": "django__django-12155",
+    "budget": "800000",
+    "title": "More budget does not help a team that never hands off",
+    "note": "The baseline team solves this bug at 400k but not at 800k: its Architect keeps exploring and spends all 800k tokens. The improved team and the single agent solve it."
+  },
+  {
+    "instance": "django__django-14315",
+    "budget": "400000",
+    "title": "Where the single agent wins",
+    "note": "The one bug the single agent solved and the improved team did not at 400k. The single agent edits both client files; the improved team fixes only the base class."
+  }
+]

@@ -1,0 +1,37 @@
+{
+  "instance_id": "django__django-15103",
+  "system": "baseline",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/template/defaultfilters.py b/django/template/defaultfilters.py\nindex 5ccef38048..12f0d4caaa 100644\n--- a/django/template/defaultfilters.py\n+++ b/django/template/defaultfilters.py\n@@ -83,7 +83,7 @@ def escapejs_filter(value):\n \n \n @register.filter(is_safe=True)\n-def json_script(value, element_id):\n+def json_script(value, element_id=None):\n     \"\"\"\n     Output value JSON-encoded, wrapped in a <script type=\"application/json\">\n     tag.\ndiff --git a/django/utils/html.py b/django/utils/html.py\nindex da1b5675ec..be9f22312e 100644\n--- a/django/utils/html.py\n+++ b/django/utils/html.py\n@@ -61,7 +61,7 @@ _json_script_escapes = {\n }\n \n \n-def json_script(value, element_id):\n+def json_script(value, element_id=None):\n     \"\"\"\n     Escape all the HTML/XML special characters with their unicode escapes, so\n     value is safe to be output anywhere except for inside a tag attribute. Wrap\n@@ -69,10 +69,13 @@ def json_script(value, element_id):\n     \"\"\"\n     from django.core.serializers.json import DjangoJSONEncoder\n     json_str = json.dumps(value, cls=DjangoJSONEncoder).translate(_json_script_escapes)\n-    return format_html(\n-        '<script id=\"{}\" type=\"application/json\">{}</script>',\n-        element_id, mark_safe(json_str)\n-    )\n+    if element_id:\n+        template = '<script id=\"{}\" type=\"application/json\">{}</script>'\n+        args = (element_id, mark_safe(json_str))\n+    else:\n+        template = '<script type=\"application/json\">{}</script>'\n+        args = (mark_safe(json_str),)\n+    return format_html(template, *args)\n \n \n def conditional_escape(text):\ndiff --git a/docs/ref/templates/builtins.txt b/docs/ref/templates/builtins.txt\nindex 2edfd65c7b..730be2e088 100644\n--- a/docs/ref/templates/builtins.txt\n+++ b/docs/ref/templates/builtins.txt\n@@ -1832,7 +1832,7 @@ If ``value`` is the list ``['a', 'b', 'c']``, the output will be the string\n Safely outputs a Python object as JSON, wrapped in a ``<script>`` tag, ready\n for use with JavaScript.\n \n-**Argument:** HTML \"id\" of the ``<script>`` tag.\n+**Argument:** HTML \"id\" of the ``<script>`` tag (optional).\n \n For example::\n \n@@ -1861,6 +1861,10 @@ This is compatible with a strict Content Security Policy that prohibits in-page\n script execution. It also maintains a clean separation between passive data and\n executable code.\n \n+.. versionchanged:: 4.1\n+\n+    The ``element_id`` argument is now optional.\n+\n .. templatefilter:: last\n \n ``last``\ndiff --git a/docs/releases/4.1.txt b/docs/releases/4.1.txt\nindex 7bfb527104..95d647f492 100644\n--- a/docs/releases/4.1.txt\n+++ b/docs/releases/4.1.txt\n@@ -210,7 +210,8 @@ Signals\n Templates\n ~~~~~~~~~\n \n-* ...\n+* The ``element_id`` argument of the :tfilter:`json_script` template filter\n+  and :func:`django.utils.html.json_script` is now optional.\n \n Tests\n ~~~~~\n",
+  "tokens": 404322,
+  "input_tokens": 391380,
+  "output_tokens": 12942,
+  "cached_tokens": 152760,
+  "by_role": {
+    "architect": 146937,
+    "coder": 257385
+  },
+  "llm_calls": 70,
+  "max_steps": 80,
+  "tool_calls": 69,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 270.036,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ffc357b6",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": false,
+    "role_budget": false,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-04T03:55:42+00:00",
+  "category": "multi"
+}

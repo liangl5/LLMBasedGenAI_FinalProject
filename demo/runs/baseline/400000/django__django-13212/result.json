@@ -1,0 +1,37 @@
+{
+  "instance_id": "django__django-13212",
+  "system": "baseline",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/core/validators.py b/django/core/validators.py\nindex 84b4f31ec7..d93e33547d 100644\n--- a/django/core/validators.py\n+++ b/django/core/validators.py\n@@ -48,7 +48,7 @@ class RegexValidator:\n         regex_matches = self.regex.search(str(value))\n         invalid_input = regex_matches if self.inverse_match else not regex_matches\n         if invalid_input:\n-            raise ValidationError(self.message, code=self.code)\n+            raise ValidationError(self.message, code=self.code, params={'value': value})\n \n     def __eq__(self, other):\n         return (\n",
+  "tokens": 400230,
+  "input_tokens": 381270,
+  "output_tokens": 18960,
+  "cached_tokens": 23723,
+  "by_role": {
+    "architect": 304153,
+    "coder": 96077
+  },
+  "llm_calls": 53,
+  "max_steps": 80,
+  "tool_calls": 52,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 186.601,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ffc357b6",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": false,
+    "role_budget": false,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-04T00:49:49+00:00",
+  "category": "multi"
+}

@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-16263",
+  "system": "improved",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\nindex 9735ce10c8..8e9abaa51e 100644\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -553,6 +553,7 @@ class Query(BaseExpression):\n         obj.add_annotation(Count(\"*\"), alias=\"__count\", is_summary=True)\n         return obj.get_aggregation(using, [\"__count\"])[\"__count\"]\n \n+\n     def has_filters(self):\n         return self.where\n \n",
+  "tokens": 800192,
+  "input_tokens": 771922,
+  "output_tokens": 28270,
+  "cached_tokens": 149224,
+  "by_role": {
+    "architect": 337492,
+    "coder": 432992,
+    "tester": 29708
+  },
+  "llm_calls": 108,
+  "max_steps": 160,
+  "tool_calls": 105,
+  "fix_loops": 3,
+  "rediagnoses": 1,
+  "latency_s": 696.132,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T06:16:37+00:00",
+  "category": "multi"
+}

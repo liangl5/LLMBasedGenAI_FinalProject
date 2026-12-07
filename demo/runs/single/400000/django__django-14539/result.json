@@ -1,0 +1,36 @@
+{
+  "instance_id": "django__django-14539",
+  "system": "single",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/utils/html.py b/django/utils/html.py\nindex 3bc02b8dd3..d7f1a886cf 100644\n--- a/django/utils/html.py\n+++ b/django/utils/html.py\n@@ -283,7 +283,7 @@ def urlize(text, trim_url_limit=None, nofollow=False, autoescape=False):\n             middle_unescaped = html.unescape(middle)\n             stripped = middle_unescaped.rstrip(TRAILING_PUNCTUATION_CHARS)\n             if middle_unescaped != stripped:\n-                trail = middle[len(stripped):] + trail\n+                trail = middle[len(stripped) - len(middle_unescaped):] + trail\n                 middle = middle[:len(stripped) - len(middle_unescaped)]\n                 trimmed_something = True\n         return lead, middle, trail\n",
+  "tokens": 320073,
+  "input_tokens": 306554,
+  "output_tokens": 13519,
+  "cached_tokens": 136627,
+  "by_role": {
+    "single": 320073
+  },
+  "llm_calls": 30,
+  "max_steps": 80,
+  "tool_calls": 29,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 194.169,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ae749257",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": false,
+    "role_budget": false,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-04T00:30:44+00:00",
+  "category": "single"
+}

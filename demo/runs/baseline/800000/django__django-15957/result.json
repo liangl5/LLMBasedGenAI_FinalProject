@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-15957",
+  "system": "baseline",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/db/models/query.py b/django/db/models/query.py\nindex be0deb90b0..62c4701fca 100644\n--- a/django/db/models/query.py\n+++ b/django/db/models/query.py\n@@ -2145,16 +2145,16 @@ class Prefetch:\n         self.prefetch_through = lookup\n         # `prefetch_to` is the path to the attribute that stores the result.\n         self.prefetch_to = lookup\n-        if queryset is not None and (\n-            isinstance(queryset, RawQuerySet)\n-            or (\n+        if queryset is not None:\n+            if isinstance(queryset, RawQuerySet) or (\n                 hasattr(queryset, \"_iterable_class\")\n                 and not issubclass(queryset._iterable_class, ModelIterable)\n-            )\n-        ):\n-            raise ValueError(\n-                \"Prefetch querysets cannot use raw(), values(), and values_list().\"\n-            )\n+            ):\n+                raise ValueError(\n+                    \"Prefetch querysets cannot use raw(), values(), and values_list().\"\n+                )\n+            if queryset.query.is_sliced:\n+                raise ValueError(\"Prefetch querysets cannot use slices.\")\n         if to_attr:\n             self.prefetch_to = LOOKUP_SEP.join(\n                 lookup.split(LOOKUP_SEP)[:-1] + [to_attr]\ndiff --git a/docs/ref/models/querysets.txt b/docs/ref/models/querysets.txt\nindex 223bb452b0..a60d67d395 100644\n--- a/docs/ref/models/querysets.txt\n+++ b/docs/ref/models/querysets.txt\n@@ -4007,6 +4007,11 @@ relation, hence reducing the number of queries even further:\n     >>> Question.objects.prefetch_related(prefetch).get().choice_set.all()\n     <QuerySet [<Choice: The sky>]>\n \n+The ``queryset`` argument cannot use slices,\n+:meth:`~django.db.models.query.QuerySet.raw()`,\n+:meth:`~django.db.models.query.QuerySet.values()`, or\n+:meth:`~django.db.models.query.QuerySet.values_list()`.\n+\n The ``to_attr`` argument sets the result of the prefetch operation to a custom\n attribute:\n \n",
+  "tokens": 795926,
+  "input_tokens": 771580,
+  "output_tokens": 24346,
+  "cached_tokens": 296570,
+  "by_role": {
+    "architect": 603093,
+    "coder": 145872,
+    "tester": 46961
+  },
+  "llm_calls": 100,
+  "max_steps": 160,
+  "tool_calls": 97,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 1066.89,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ffc357b6",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": false,
+    "role_budget": false,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-03T07:05:24+00:00",
+  "category": "single"
+}

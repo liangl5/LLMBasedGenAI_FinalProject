@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-15629",
+  "system": "improved-no-B",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/db/models/fields/related.py b/django/db/models/fields/related.py\nindex fad5560486..bb4e065e37 100644\n--- a/django/db/models/fields/related.py\n+++ b/django/db/models/fields/related.py\n@@ -1180,7 +1180,12 @@ class ForeignKey(ForeignObject):\n         return self.target_field.rel_db_type(connection=connection)\n \n     def db_parameters(self, connection):\n-        return {\"type\": self.db_type(connection), \"check\": self.db_check(connection)}\n+        target_db_parameters = self.target_field.db_parameters(connection)\n+        return {\n+            \"type\": self.db_type(connection),\n+            \"check\": self.db_check(connection),\n+            \"collation\": target_db_parameters.get(\"collation\"),\n+        }\n \n     def convert_empty_strings(self, value, expression, connection):\n         if (not value) and isinstance(value, str):\n",
+  "tokens": 400968,
+  "input_tokens": 387399,
+  "output_tokens": 13569,
+  "cached_tokens": 31291,
+  "by_role": {
+    "architect": 155766,
+    "coder": 184866,
+    "tester": 60336
+  },
+  "llm_calls": 52,
+  "max_steps": 80,
+  "tool_calls": 51,
+  "fix_loops": 1,
+  "rediagnoses": 0,
+  "latency_s": 290.719,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "e7dcc7a6",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": false,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-03T04:38:22+00:00",
+  "category": "multi"
+}

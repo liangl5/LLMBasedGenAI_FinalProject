@@ -39,11 +39,14 @@ def call(name: str, **args) -> LLMResponse:
 class FakeLLM:
     """Replays scripted responses; tokens are estimated so budgets behave realistically."""
 
-    def __init__(self, script):
+    def __init__(self, script, delay: float = 0.0):
         self.script = list(script)
         self.calls = 0
+        self.delay = delay  # seconds per call, so a live demo can be followed on screen
 
     def complete(self, messages, tools, max_output_tokens, temperature):
+        if self.delay:
+            time.sleep(self.delay)
         if self.calls >= len(self.script):
             raise RuntimeError("FakeLLM script exhausted")
         r = self.script[self.calls]
