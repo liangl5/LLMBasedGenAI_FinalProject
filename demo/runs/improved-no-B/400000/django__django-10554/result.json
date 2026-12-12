@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-10554",
+  "system": "improved-no-B",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\nindex 08d7faf194..96209973d6 100644\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -328,6 +328,8 @@ class Query(BaseExpression):\n             obj.subq_aliases = self.subq_aliases.copy()\n         obj.used_aliases = self.used_aliases.copy()\n         obj._filtered_relations = self._filtered_relations.copy()\n+        if self.combined_queries:\n+            obj.combined_queries = tuple(c.clone() for c in self.combined_queries)\n         # Clear the cached_property\n         try:\n             del obj.base_table\n",
+  "tokens": 398842,
+  "input_tokens": 372880,
+  "output_tokens": 25962,
+  "cached_tokens": 31339,
+  "by_role": {
+    "architect": 158480,
+    "coder": 181824,
+    "tester": 58538
+  },
+  "llm_calls": 56,
+  "max_steps": 80,
+  "tool_calls": 55,
+  "fix_loops": 1,
+  "rediagnoses": 0,
+  "latency_s": 545.617,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "e7dcc7a6",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": false,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T05:03:52+00:00",
+  "category": "multi"
+}

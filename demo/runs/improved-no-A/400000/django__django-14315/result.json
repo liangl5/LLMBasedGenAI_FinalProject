@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-14315",
+  "system": "improved-no-A",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/db/backends/postgresql/client.py b/django/db/backends/postgresql/client.py\nindex 3effab65a8..0effcc44e6 100644\n--- a/django/db/backends/postgresql/client.py\n+++ b/django/db/backends/postgresql/client.py\n@@ -51,7 +51,7 @@ class DatabaseClient(BaseDatabaseClient):\n             env['PGSSLKEY'] = str(sslkey)\n         if passfile:\n             env['PGPASSFILE'] = str(passfile)\n-        return args, env\n+        return args, (env or None)\n \n     def runshell(self, parameters):\n         sigint_handler = signal.getsignal(signal.SIGINT)\n",
+  "tokens": 399239,
+  "input_tokens": 367000,
+  "output_tokens": 32239,
+  "cached_tokens": 50284,
+  "by_role": {
+    "architect": 159275,
+    "coder": 194318,
+    "tester": 45646
+  },
+  "llm_calls": 72,
+  "max_steps": 80,
+  "tool_calls": 68,
+  "fix_loops": 2,
+  "rediagnoses": 1,
+  "latency_s": 377.555,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "c3825fdc",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-04T04:45:40+00:00",
+  "category": "multi"
+}

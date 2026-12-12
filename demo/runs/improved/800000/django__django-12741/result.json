@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-12741",
+  "system": "improved",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/core/management/commands/flush.py b/django/core/management/commands/flush.py\nindex e8ed3967f7..bc8021cf4e 100644\n--- a/django/core/management/commands/flush.py\n+++ b/django/core/management/commands/flush.py\n@@ -60,7 +60,7 @@ Are you sure you want to do this?\n \n         if confirm == 'yes':\n             try:\n-                connection.ops.execute_sql_flush(database, sql_list)\n+                connection.ops.execute_sql_flush(sql_list)\n             except Exception as exc:\n                 raise CommandError(\n                     \"Database %s couldn't be flushed. Possible reasons:\\n\"\ndiff --git a/django/db/backends/base/operations.py b/django/db/backends/base/operations.py\nindex 70ac07ae09..305306e8ce 100644\n--- a/django/db/backends/base/operations.py\n+++ b/django/db/backends/base/operations.py\n@@ -400,9 +400,12 @@ class BaseDatabaseOperations:\n         \"\"\"\n         raise NotImplementedError('subclasses of BaseDatabaseOperations must provide a sql_flush() method')\n \n-    def execute_sql_flush(self, using, sql_list):\n+    def execute_sql_flush(self, sql_list):\n         \"\"\"Execute a list of SQL statements to flush the database.\"\"\"\n-        with transaction.atomic(using=using, savepoint=self.connection.features.can_rollback_ddl):\n+        with transaction.atomic(\n+            using=self.connection.alias,\n+            savepoint=self.connection.features.can_rollback_ddl,\n+        ):\n             with self.connection.cursor() as cursor:\n                 for sql in sql_list:\n                     cursor.execute(sql)\n",
+  "tokens": 690163,
+  "input_tokens": 654950,
+  "output_tokens": 35213,
+  "cached_tokens": 144865,
+  "by_role": {
+    "architect": 84614,
+    "coder": 407753,
+    "tester": 197796
+  },
+  "llm_calls": 102,
+  "max_steps": 160,
+  "tool_calls": 97,
+  "fix_loops": 1,
+  "rediagnoses": 0,
+  "latency_s": 574.108,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T01:06:14+00:00",
+  "category": "multi"
+}

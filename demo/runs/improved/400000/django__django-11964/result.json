@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-11964",
+  "system": "improved",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/db/models/enums.py b/django/db/models/enums.py\nindex bbe362a6ab..1c73ab21b2 100755\n--- a/django/db/models/enums.py\n+++ b/django/db/models/enums.py\n@@ -60,7 +60,9 @@ class ChoicesMeta(enum.EnumMeta):\n \n class Choices(enum.Enum, metaclass=ChoicesMeta):\n     \"\"\"Class for creating enumerated choices.\"\"\"\n-    pass\n+\n+    def __str__(self):\n+        return str(self.value)\n \n \n class IntegerChoices(int, Choices):\n",
+  "tokens": 318227,
+  "input_tokens": 305791,
+  "output_tokens": 12436,
+  "cached_tokens": 46130,
+  "by_role": {
+    "architect": 153384,
+    "coder": 116069,
+    "tester": 48774
+  },
+  "llm_calls": 48,
+  "max_steps": 80,
+  "tool_calls": 46,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 325.086,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T04:17:23+00:00",
+  "category": "single"
+}

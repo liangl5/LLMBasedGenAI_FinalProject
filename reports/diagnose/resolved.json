@@ -1,0 +1,12 @@
+{
+ "baseline__400000": [
+  "django__django-11880",
+  "django__django-15315",
+  "django__django-15731"
+ ],
+ "single__400000": [
+  "django__django-11880",
+  "django__django-15315",
+  "django__django-15731"
+ ]
+}

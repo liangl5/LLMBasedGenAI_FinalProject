@@ -1,0 +1,36 @@
+{
+  "instance_id": "django__django-14315",
+  "system": "single",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/db/backends/base/client.py b/django/db/backends/base/client.py\nindex 339f1e863c..8aca821fd2 100644\n--- a/django/db/backends/base/client.py\n+++ b/django/db/backends/base/client.py\n@@ -21,6 +21,5 @@ class BaseDatabaseClient:\n \n     def runshell(self, parameters):\n         args, env = self.settings_to_cmd_args_env(self.connection.settings_dict, parameters)\n-        if env:\n-            env = {**os.environ, **env}\n+        env = {**os.environ, **env} if env else None\n         subprocess.run(args, env=env, check=True)\n",
+  "tokens": 446575,
+  "input_tokens": 430356,
+  "output_tokens": 16219,
+  "cached_tokens": 232309,
+  "by_role": {
+    "single": 446575
+  },
+  "llm_calls": 40,
+  "max_steps": 160,
+  "tool_calls": 39,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 207.504,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ae749257",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": false,
+    "role_budget": false,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-04T05:52:35+00:00",
+  "category": "multi"
+}

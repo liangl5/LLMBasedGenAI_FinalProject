@@ -8,7 +8,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 
-from .config import ALLOWED_PROJECT, CREDIT_CONFIRMED_ENV, GCLOUD_CONFIG
+from .config import CREDIT_CONFIRMED_ENV, GCLOUD_CONFIG, PROJECT_ENV, allowed_project
 
 RETRYABLE = {429, 500, 502, 503, 504}
 MAX_ATTEMPTS = 6
@@ -29,6 +29,7 @@ class LLMResponse:
     input_tokens: int = 0
     output_tokens: int = 0
     raw: list | None = None
+    cached_tokens: int = 0      # part of input_tokens served from Gemini's prompt cache (billed at a lower rate)
 
 
 def call(name: str, **args) -> LLMResponse:
@@ -38,11 +39,14 @@ def call(name: str, **args) -> LLMResponse:
 class FakeLLM:
     """Replays scripted responses; tokens are estimated so budgets behave realistically."""
 
-    def __init__(self, script):
+    def __init__(self, script, delay: float = 0.0):
         self.script = list(script)
         self.calls = 0
+        self.delay = delay  # seconds per call, so a live demo can be followed on screen
 
     def complete(self, messages, tools, max_output_tokens, temperature):
+        if self.delay:
+            time.sleep(self.delay)
         if self.calls >= len(self.script):
             raise RuntimeError("FakeLLM script exhausted")
         r = self.script[self.calls]
@@ -81,19 +85,22 @@ def parse_gemini(data: dict) -> LLMResponse:
     parts = (candidates[0].get("content") or {}).get("parts") or []
     usage = data.get("usageMetadata") or {}
     prompt = usage.get("promptTokenCount", 0)
+    cached = min(usage.get("cachedContentTokenCount", 0), prompt)
     output = usage.get("candidatesTokenCount", 0) + usage.get("thoughtsTokenCount", 0)
     text = "".join(p["text"] for p in parts if "text" in p and not p.get("thought"))
     calls = [ToolCall(p["functionCall"]["name"], p["functionCall"].get("args") or {})
              for p in parts if "functionCall" in p]
-    return LLMResponse(text, calls, prompt, output, parts)
+    return LLMResponse(text, calls, prompt, output, parts, cached)
 
 
 class VertexLLM:
-    def __init__(self, model: str, project: str = ALLOWED_PROJECT, location: str = "global"):
-        if project != ALLOWED_PROJECT:
-            raise PermissionError(f"refusing project {project!r}; only {ALLOWED_PROJECT} is allowed")
+    def __init__(self, model: str, project: str | None = None, location: str = "global"):
         if os.environ.get(CREDIT_CONFIRMED_ENV) != "1":
             raise PermissionError(f"paid calls are locked; set {CREDIT_CONFIRMED_ENV}=1 once the credit is confirmed")
+        allowed = allowed_project()
+        project = project or allowed
+        if not allowed or project != allowed:
+            raise PermissionError(f"refusing project {project!r}; set {PROJECT_ENV} to the one project paid runs may use")
         self.url = (f"https://aiplatform.googleapis.com/v1/projects/{project}/locations/{location}"
                     f"/publishers/google/models/{model}:generateContent")
         self.project = project

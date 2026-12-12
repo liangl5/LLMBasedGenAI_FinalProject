@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-15629",
+  "system": "improved",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/db/backends/mysql/schema.py b/django/db/backends/mysql/schema.py\nindex 562b209eef..56f11382d5 100644\n--- a/django/db/backends/mysql/schema.py\n+++ b/django/db/backends/mysql/schema.py\n@@ -165,6 +165,12 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):\n             new_type += \" NOT NULL\"\n         return new_type\n \n+    def _alter_column_collation_sql(self, model, new_field, new_type, new_collation):\n+        new_type = self._set_field_new_type_null_status(new_field, new_type)\n+        return super()._alter_column_collation_sql(\n+            model, new_field, new_type, new_collation\n+        )\n+\n     def _alter_column_type_sql(self, model, old_field, new_field, new_type):\n         new_type = self._set_field_new_type_null_status(old_field, new_type)\n         return super()._alter_column_type_sql(model, old_field, new_field, new_type)\ndiff --git a/django/db/models/fields/related.py b/django/db/models/fields/related.py\nindex fad5560486..bb4e065e37 100644\n--- a/django/db/models/fields/related.py\n+++ b/django/db/models/fields/related.py\n@@ -1180,7 +1180,12 @@ class ForeignKey(ForeignObject):\n         return self.target_field.rel_db_type(connection=connection)\n \n     def db_parameters(self, connection):\n-        return {\"type\": self.db_type(connection), \"check\": self.db_check(connection)}\n+        target_db_parameters = self.target_field.db_parameters(connection)\n+        return {\n+            \"type\": self.db_type(connection),\n+            \"check\": self.db_check(connection),\n+            \"collation\": target_db_parameters.get(\"collation\"),\n+        }\n \n     def convert_empty_strings(self, value, expression, connection):\n         if (not value) and isinstance(value, str):\n",
+  "tokens": 702955,
+  "input_tokens": 678949,
+  "output_tokens": 24006,
+  "cached_tokens": 249301,
+  "by_role": {
+    "architect": 298537,
+    "coder": 300673,
+    "tester": 103745
+  },
+  "llm_calls": 80,
+  "max_steps": 160,
+  "tool_calls": 79,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 595.058,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-03T06:08:56+00:00",
+  "category": "multi"
+}

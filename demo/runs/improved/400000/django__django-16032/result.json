@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-16032",
+  "system": "improved",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "",
+  "tokens": 398799,
+  "input_tokens": 374644,
+  "output_tokens": 24155,
+  "cached_tokens": 72489,
+  "by_role": {
+    "architect": 160124,
+    "coder": 196354,
+    "tester": 42321
+  },
+  "llm_calls": 52,
+  "max_steps": 80,
+  "tool_calls": 51,
+  "fix_loops": 2,
+  "rediagnoses": 1,
+  "latency_s": 492.9,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T04:20:12+00:00",
+  "category": "multi"
+}

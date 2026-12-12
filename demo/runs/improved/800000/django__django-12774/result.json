@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-12774",
+  "system": "improved",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/db/models/query.py b/django/db/models/query.py\nindex d9c9b0db04..f64ba042cc 100644\n--- a/django/db/models/query.py\n+++ b/django/db/models/query.py\n@@ -689,7 +689,14 @@ class QuerySet:\n         \"\"\"\n         assert not self.query.is_sliced, \\\n             \"Cannot use 'limit' or 'offset' with in_bulk\"\n-        if field_name != 'pk' and not self.model._meta.get_field(field_name).unique:\n+        if (\n+            field_name != 'pk'\n+            and not self.model._meta.get_field(field_name).unique\n+            and not any(\n+                c.fields == (field_name,)\n+                for c in self.model._meta.total_unique_constraints\n+            )\n+        ):\n             raise ValueError(\"in_bulk()'s field_name must be a unique field but %r isn't.\" % field_name)\n         if id_list is not None:\n             if not id_list:\n",
+  "tokens": 596089,
+  "input_tokens": 567830,
+  "output_tokens": 28259,
+  "cached_tokens": 202213,
+  "by_role": {
+    "architect": 306945,
+    "coder": 275257,
+    "tester": 13887
+  },
+  "llm_calls": 65,
+  "max_steps": 160,
+  "tool_calls": 62,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 428.522,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-03T06:46:20+00:00",
+  "category": "single"
+}

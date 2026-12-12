@@ -9,7 +9,7 @@ from mabench.dataset import build_manifest, category, changed_files
 from mabench.demo import list_runs, read_trace
 from mabench.evaluate import write_predictions
 from mabench.llm import FakeLLM
-from mabench.run import run_matrix, run_one, select
+from mabench.run import parse_shard, run_matrix, run_one, select, shard
 from mabench.sample import ISSUE, make_repo, run_sample, script
 from mabench.sandbox import LocalSandbox
 
@@ -96,3 +96,21 @@ def test_demo_serves_only_listed_runs(tmp_path):
     assert read_trace(tmp_path, "single", "20000", ISSUE["instance_id"])[0]["kind"] == "start"
     with pytest.raises(KeyError):
         read_trace(tmp_path, "..", "..", "secret")
+
+
+def test_shards_are_disjoint_complete_and_balanced():
+    import json
+    from pathlib import Path
+    import pytest
+    items = json.loads(Path("data/manifest.json").read_text())["test"]
+    parts = [shard(items, k, 3) for k in (1, 2, 3)]
+    ids = [i["instance_id"] for part in parts for i in part]
+    assert sorted(ids) == sorted(i["instance_id"] for i in items) and len(ids) == len(set(ids))
+    for part in parts:
+        per_cat = {c: sum(i["category"] == c for i in part) for c in {i["category"] for i in items}}
+        assert all(8 <= v <= 9 for v in per_cat.values())
+    assert parse_shard("2/3") == (2, 3)
+    for bad in ("0/3", "4/3", "x", "1-3"):
+        with pytest.raises(ValueError):
+            parse_shard(bad)
+

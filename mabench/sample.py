@@ -6,9 +6,9 @@ import tempfile
 from pathlib import Path
 
 from .budget import Ledger
-from .config import RunConfig
+from .config import SYSTEMS, RunConfig
 from .llm import FakeLLM, LLMResponse, ToolCall, call
-from .sandbox import LocalSandbox
+from .sandbox import SCRATCH, LocalSandbox
 from .systems import run_system
 from .trace import Trace
 
@@ -17,6 +17,12 @@ TEST = f'"{sys.executable}" test_calc.py'
 FIX = call("edit_file", path="calc.py", old_text="return a - b", new_text="return a + b")
 HANDOFF = json.dumps({"root_cause": "add subtracts", "relevant_files": ["calc.py"],
                       "tests_run": [], "observed_failures": []})
+ARCH_CASE = json.dumps({"root_cause": "add subtracts instead of adding", "relevant_files": ["calc.py"],
+                        "findings": [{"file": "calc.py", "note": "returns a - b"}]})
+REPRO = call("edit_file", path=f"{SCRATCH}/repro.py", old_text="",
+             new_text="from calc import add\nassert add(2, 3) == 5\nprint('fixed')\n")
+RUN_REPRO = call("run_command", command=f'PYTHONPATH=. "{sys.executable}" {SCRATCH}/repro.py')
+PASS = LLMResponse(tool_calls=[ToolCall("finish", {"summary": HANDOFF, "passed": True})])
 
 
 def make_repo(path) -> Path:
@@ -34,13 +40,13 @@ def script(system: str) -> list:
     if system == "single":
         return [call("search", pattern="def add"), call("read_file", path="calc.py"), FIX,
                 call("run_command", command=TEST), call("finish", summary="fixed add")]
-    return [call("read_file", path="calc.py"), call("finish", summary=HANDOFF),
-            call("read_file", path="calc.py"), FIX, call("finish", summary=HANDOFF),
-            call("run_command", command=TEST),
-            LLMResponse(tool_calls=[ToolCall("finish", {"summary": HANDOFF, "passed": True})])]
+    flags = SYSTEMS[system]
+    verify = [REPRO, RUN_REPRO] if flags.escalate else [call("run_command", command=TEST)]
+    return [call("read_file", path="calc.py"), call("finish", summary=ARCH_CASE if flags.case_file else HANDOFF),
+            call("read_file", path="calc.py"), FIX, call("finish", summary=HANDOFF), *verify, PASS]
 
 
-def run_sample(out_dir, systems=("single", "baseline", "improved"), budget=20_000) -> list:
+def run_sample(out_dir, systems=("single", "baseline", "improved"), budget=20_000, delay: float = 0.0) -> list:
     results = []
     for system in systems:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -48,7 +54,7 @@ def run_sample(out_dir, systems=("single", "baseline", "improved"), budget=20_00
             cfg = RunConfig(system, budget, "scripted")
             cell = Path(out_dir) / system / str(budget) / ISSUE["instance_id"]
             trace = Trace(cell / "trace.jsonl")
-            result = run_system(cfg, ISSUE, FakeLLM(script(system)), sandbox, trace, Ledger(budget, cfg.max_steps))
+            result = run_system(cfg, ISSUE, FakeLLM(script(system), delay), sandbox, trace, Ledger(budget, cfg.max_steps))
             trace.close()
             (cell / "result.json").write_text(json.dumps(result, indent=2))
             results.append(result)

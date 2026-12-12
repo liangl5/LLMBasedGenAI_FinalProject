@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-14373",
+  "system": "improved",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/utils/dateformat.py b/django/utils/dateformat.py\nindex 38e89c47bb..7185c6921c 100644\n--- a/django/utils/dateformat.py\n+++ b/django/utils/dateformat.py\n@@ -314,7 +314,7 @@ class DateFormat(TimeFormat):\n \n     def Y(self):\n         \"Year, 4 digits; e.g. '1999'\"\n-        return self.data.year\n+        return '%04d' % self.data.year\n \n     def z(self):\n         \"\"\"Day of the year, i.e. 1 to 366.\"\"\"\n",
+  "tokens": 252321,
+  "input_tokens": 242556,
+  "output_tokens": 9765,
+  "cached_tokens": 21487,
+  "by_role": {
+    "architect": 155254,
+    "coder": 71796,
+    "tester": 25271
+  },
+  "llm_calls": 65,
+  "max_steps": 80,
+  "tool_calls": 62,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 207.769,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T03:19:18+00:00",
+  "category": "single"
+}

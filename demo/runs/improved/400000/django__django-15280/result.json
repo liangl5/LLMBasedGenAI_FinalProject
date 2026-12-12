@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-15280",
+  "system": "improved",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/db/models/fields/related_descriptors.py b/django/db/models/fields/related_descriptors.py\nindex d5aa968400..56542c2b8c 100644\n--- a/django/db/models/fields/related_descriptors.py\n+++ b/django/db/models/fields/related_descriptors.py\n@@ -377,7 +377,8 @@ class ReverseOneToOneDescriptor:\n         # we must manage the reverse relation cache manually.\n         for rel_obj in queryset:\n             instance = instances_dict[rel_obj_attr(rel_obj)]\n-            self.related.field.set_cached_value(rel_obj, instance)\n+            if not self.related.is_cached(rel_obj):\n+                self.related.set_cached_value(rel_obj, instance)\n         return queryset, rel_obj_attr, instance_attr, True, self.related.get_cache_name(), False\n \n     def __get__(self, instance, cls=None):\n",
+  "tokens": 401011,
+  "input_tokens": 380396,
+  "output_tokens": 20615,
+  "cached_tokens": 67621,
+  "by_role": {
+    "architect": 166209,
+    "coder": 217995,
+    "tester": 16807
+  },
+  "llm_calls": 49,
+  "max_steps": 80,
+  "tool_calls": 48,
+  "fix_loops": 2,
+  "rediagnoses": 1,
+  "latency_s": 244.665,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T00:52:32+00:00",
+  "category": "single"
+}

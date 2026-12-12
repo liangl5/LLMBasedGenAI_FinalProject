@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-16256",
+  "system": "improved-no-B",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/db/models/fields/related_descriptors.py b/django/db/models/fields/related_descriptors.py\nindex c5d87f647a..8b2bd479c2 100644\n--- a/django/db/models/fields/related_descriptors.py\n+++ b/django/db/models/fields/related_descriptors.py\n@@ -62,6 +62,7 @@ and two directions (forward and reverse) for a total of six combinations.\n    If you're looking for ``ForwardManyToManyDescriptor`` or\n    ``ReverseManyToManyDescriptor``, use ``ManyToManyDescriptor`` instead.\n \"\"\"\n+from asgiref.sync import sync_to_async\n \n from django.core.exceptions import FieldError\n from django.db import (\n@@ -793,6 +794,11 @@ def create_reverse_many_to_one_manager(superclass, rel):\n \n         create.alters_data = True\n \n+        async def acreate(self, **kwargs):\n+            return await sync_to_async(self.create)(**kwargs)\n+\n+        acreate.alters_data = True\n+\n         def get_or_create(self, **kwargs):\n             self._check_fk_val()\n             kwargs[self.field.name] = self.instance\n@@ -801,6 +807,11 @@ def create_reverse_many_to_one_manager(superclass, rel):\n \n         get_or_create.alters_data = True\n \n+        async def aget_or_create(self, **kwargs):\n+            return await sync_to_async(self.get_or_create)(**kwargs)\n+\n+        aget_or_create.alters_data = True\n+\n         def update_or_create(self, **kwargs):\n             self._check_fk_val()\n             kwargs[self.field.name] = self.instance\n@@ -809,6 +820,11 @@ def create_reverse_many_to_one_manager(superclass, rel):\n \n         update_or_create.alters_data = True\n \n+        async def aupdate_or_create(self, **kwargs):\n+            return await sync_to_async(self.update_or_create)(**kwargs)\n+\n+        aupdate_or_create.alters_data = True\n+\n         # remove() and clear() are only provided if the ForeignKey can have a\n         # value of null.\n         if rel.field.null:\n@@ -1191,6 +1207,13 @@ def create_forward_many_to_many_manager(superclass, rel, reverse):\n \n         create.alters_data = True\n \n+        async def acreate(self, *, through_defaults=None, **kwargs):\n+            return await sync_to_async(self.create)(\n+                through_defaults=through_defaults, **kwargs\n+            )\n+\n+        acreate.alters_data = True\n+\n         def get_or_create(self, *, through_defaults=None, **kwargs):\n             db = router.db_for_write(self.instance.__class__, instance=self.instance)\n             obj, created = super(ManyRelatedManager, self.db_manager(db)).get_or_create(\n@@ -1204,6 +1227,13 @@ def create_forward_many_to_many_manager(superclass, rel, reverse):\n \n         get_or_create.alters_data = True\n \n+        async def aget_or_create(self, *, through_defaults=None, **kwargs):\n+            return await sync_to_async(self.get_or_create)(\n+                through_defaults=through_defaults, **kwargs\n+            )\n+\n+        aget_or_create.alters_data = True\n+\n         def update_or_create(self, *, through_defaults=None, **kwargs):\n             db = router.db_for_write(self.instance.__class__, instance=self.instance)\n             obj, created = super(\n@@ -1217,6 +1247,13 @@ def create_forward_many_to_many_manager(superclass, rel, reverse):\n \n         update_or_create.alters_data = True\n \n+        async def aupdate_or_create(self, *, through_defaults=None, **kwargs):\n+            return await sync_to_async(self.update_or_create)(\n+                through_defaults=through_defaults, **kwargs\n+            )\n+\n+        aupdate_or_create.alters_data = True\n+\n         def _get_target_ids(self, target_field_name, objs):\n             \"\"\"\n             Return the set of ids of `objs` that the target field references.\n",
+  "tokens": 396938,
+  "input_tokens": 381289,
+  "output_tokens": 15649,
+  "cached_tokens": 94788,
+  "by_role": {
+    "architect": 158568,
+    "coder": 188207,
+    "tester": 50163
+  },
+  "llm_calls": 50,
+  "max_steps": 80,
+  "tool_calls": 48,
+  "fix_loops": 1,
+  "rediagnoses": 0,
+  "latency_s": 303.707,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "e7dcc7a6",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": false,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T04:32:42+00:00",
+  "category": "multi"
+}

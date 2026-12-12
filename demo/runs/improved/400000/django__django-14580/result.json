@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-14580",
+  "system": "improved",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/db/migrations/serializer.py b/django/db/migrations/serializer.py\nindex e19c881cda..072a2efc14 100755\n--- a/django/db/migrations/serializer.py\n+++ b/django/db/migrations/serializer.py\n@@ -273,7 +273,7 @@ class TupleSerializer(BaseSequenceSerializer):\n class TypeSerializer(BaseSerializer):\n     def serialize(self):\n         special_cases = [\n-            (models.Model, \"models.Model\", []),\n+            (models.Model, \"models.Model\", [\"from django.db import models\"]),\n             (type(None), 'type(None)', []),\n         ]\n         for case, string, imports in special_cases:\n",
+  "tokens": 249107,
+  "input_tokens": 240374,
+  "output_tokens": 8733,
+  "cached_tokens": 0,
+  "by_role": {
+    "architect": 148976,
+    "coder": 76017,
+    "tester": 24114
+  },
+  "llm_calls": 50,
+  "max_steps": 80,
+  "tool_calls": 47,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 177.821,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T00:52:34+00:00",
+  "category": "single"
+}

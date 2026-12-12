@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-14631",
+  "system": "improved",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/forms/boundfield.py b/django/forms/boundfield.py\nindex 88adadb37d..4fe133755d 100644\n--- a/django/forms/boundfield.py\n+++ b/django/forms/boundfield.py\n@@ -1,6 +1,7 @@\n import datetime\n import re\n \n+from django.core.exceptions import ValidationError\n from django.forms.utils import flatatt, pretty_name\n from django.forms.widgets import Textarea, TextInput\n from django.utils.functional import cached_property\n@@ -219,6 +220,22 @@ class BoundField:\n             data = data.replace(microsecond=0)\n         return data\n \n+    def _did_change(self):\n+        data_value = self.data\n+        if not self.field.show_hidden_initial:\n+            initial_value = self.initial\n+        else:\n+            initial_prefixed_name = self.form.add_initial_prefix(self.name)\n+            hidden_widget = self.field.hidden_widget()\n+            try:\n+                initial_value = self.field.to_python(\n+                    self.form._widget_data_value(hidden_widget, initial_prefixed_name)\n+                )\n+            except ValidationError:\n+                # Always assume data has changed if validation fails.\n+                return True\n+        return self.field.has_changed(initial_value, data_value)\n+\n     def build_widget_attrs(self, attrs, widget=None):\n         widget = widget or self.field.widget\n         attrs = dict(attrs)  # Copy attrs to avoid modifying the argument.\n",
+  "tokens": 400609,
+  "input_tokens": 373310,
+  "output_tokens": 27299,
+  "cached_tokens": 43235,
+  "by_role": {
+    "architect": 164311,
+    "coder": 222711,
+    "tester": 13587
+  },
+  "llm_calls": 50,
+  "max_steps": 80,
+  "tool_calls": 48,
+  "fix_loops": 2,
+  "rediagnoses": 1,
+  "latency_s": 288.569,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T03:43:17+00:00",
+  "category": "multi"
+}

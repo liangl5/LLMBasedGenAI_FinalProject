@@ -1,0 +1,36 @@
+{
+  "instance_id": "django__django-16032",
+  "system": "single",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\nindex 8419dc0d54..c4bb0b5494 100644\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -265,7 +265,7 @@ class Query(BaseExpression):\n \n     @property\n     def has_select_fields(self):\n-        return bool(\n+        return not self.default_cols and bool(\n             self.select or self.annotation_select_mask or self.extra_select_mask\n         )\n \n",
+  "tokens": 805237,
+  "input_tokens": 776420,
+  "output_tokens": 28817,
+  "cached_tokens": 309024,
+  "by_role": {
+    "single": 805237
+  },
+  "llm_calls": 72,
+  "max_steps": 160,
+  "tool_calls": 71,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 464.638,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ae749257",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": false,
+    "role_budget": false,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-04T06:28:14+00:00",
+  "category": "multi"
+}

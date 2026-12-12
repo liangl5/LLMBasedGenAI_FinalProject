@@ -7,8 +7,9 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .budget import Ledger, SpendCapReached, SpendGuard
+from .budget import Ledger, SpendCapReached, SpendGuard, estimate_usd
 from .config import SYSTEMS, RunConfig
+from .provenance import git_state
 from .systems import run_system
 from .trace import Trace
 
@@ -27,6 +28,31 @@ def select(items, per_category=None):
     for item in items:
         seen[item["category"]] = seen.get(item["category"], 0) + 1
         if seen[item["category"]] <= per_category:
+            out.append(item)
+    return out
+
+
+def parse_shard(text: str) -> tuple:
+    """'2/3' -> (2, 3): this machine runs the second of three shards."""
+    try:
+        k, n = (int(x) for x in text.split("/"))
+    except ValueError:
+        raise ValueError(f"--shard must look like 1/3, got {text!r}") from None
+    if not 1 <= k <= n:
+        raise ValueError(f"--shard {text}: need 1 <= K <= N")
+    return k, n
+
+
+def shard(items, k: int, n: int) -> list:
+    """Split issues across n machines, round-robin within each category so every shard has a similar mix.
+
+    Each machine runs every system and budget on its own issues, so paired comparisons stay on one machine.
+    """
+    seen, out = {}, []
+    for item in items:
+        j = seen.get(item["category"], 0)
+        seen[item["category"]] = j + 1
+        if j % n == k - 1:
             out.append(item)
     return out
 
@@ -84,11 +110,14 @@ def main():
     p.add_argument("--systems", nargs="+", default=["single", "baseline", "improved"], choices=sorted(SYSTEMS))
     p.add_argument("--budgets", nargs="+", type=int, required=True)
     p.add_argument("--per-category", type=int, help="limit issues per category")
+    p.add_argument("--category", choices=["single", "multi"], help="run only single-file or only multi-file issues")
+    p.add_argument("--shard", help="K/N: run only the K-th of N disjoint parts of the issues, e.g. 2/3")
     p.add_argument("--exp", required=True, help="output directory, e.g. results/pilot")
     p.add_argument("--model", default="unset")
     p.add_argument("--usd-cap", type=float, default=0.0)
     p.add_argument("--usd-in", type=float, default=0.0, help="USD per million input tokens")
     p.add_argument("--usd-out", type=float, default=0.0, help="USD per million output tokens")
+    p.add_argument("--usd-cached", type=float, help="USD per million cached input tokens (default: 10%% of --usd-in)")
     p.add_argument("--workers", type=int, default=2)
     p.add_argument("--docker", default="docker", help='docker command, e.g. "wsl -d Ubuntu-20.04 --exec docker"')
     p.add_argument("--image-template", default=IMAGE_TEMPLATE)
@@ -96,22 +125,35 @@ def main():
     a = p.parse_args()
 
     items = select(json.loads(Path(a.manifest).read_text())[a.split], a.per_category)
+    if a.category:
+        items = [i for i in items if i["category"] == a.category]
+    if a.shard:
+        try:
+            items = shard(items, *parse_shard(a.shard))
+        except ValueError as e:
+            p.error(str(e))
+        print(f"shard {a.shard}: {len(items)} issues")
     cfgs = [RunConfig(s, b, a.model) for s in a.systems for b in a.budgets]
     todo = [(c, i) for c in cfgs for i in items
             if not (Path(a.exp) / c.system / str(c.token_budget) / i["instance_id"] / "result.json").exists()]
-    worst = sum(c.token_budget for c, _ in todo) / 1e6 * max(a.usd_in, a.usd_out)
-    print(f"{len(cfgs) * len(items)} runs, {len(todo)} remaining, worst-case ${worst:.2f}, cap ${a.usd_cap:.2f}")
+    est = sum(estimate_usd(c.token_budget, a.usd_in, a.usd_out) for c, _ in todo)
+    print(f"{len(cfgs) * len(items)} runs, {len(todo)} remaining, "
+          f"estimate if every run uses its whole budget without cache hits ${est:.2f}, cap ${a.usd_cap:.2f}")
     if not a.paid:
         print("dry run: nothing was called")
         return
     if a.model == "unset" or a.usd_cap <= 0 or a.usd_in <= 0 or a.usd_out <= 0:
         p.error("--paid requires --model, --usd-cap, --usd-in, and --usd-out")
+    state = git_state()
+    if not state["git_commit"] or state["git_dirty"]:
+        p.error("paid runs need a clean git checkout so every result maps to a commit; commit or stash changes first")
 
     from .llm import VertexLLM
     from .sandbox import DockerSandbox
     VertexLLM(a.model)  # fail on the credit lock before any container starts
     docker = shlex.split(a.docker)
-    guard = SpendGuard(Path(a.exp) / "spend.jsonl", a.usd_cap, a.usd_in, a.usd_out)
+    cached_rate = a.usd_in * 0.1 if a.usd_cached is None else a.usd_cached
+    guard = SpendGuard(Path(a.exp) / "spend.jsonl", a.usd_cap, a.usd_in, a.usd_out, cached_rate)
     counts = run_matrix(cfgs, items, a.exp, lambda: VertexLLM(a.model),
                         lambda i: DockerSandbox(image_name(i["instance_id"], a.image_template), docker),
                         guard, a.workers)

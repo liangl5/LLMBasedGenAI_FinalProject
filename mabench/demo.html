@@ -3,109 +3,448 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent Budget Demo</title>
+<title>Same bug, same token budget</title>
 <style>
-:root { --bg:#f6f6f3; --surface:#fcfcfb; --ink:#0b0b0b; --muted:#52514e; --line:#dddcd6; --accent:#2a78d6; --ok:#006b00; --bad:#b42323; }
-@media (prefers-color-scheme: dark) { :root { --bg:#111110; --surface:#1a1a19; --ink:#f0efec; --muted:#c3c2b7; --line:#34332f; --accent:#3987e5; --ok:#4cc44c; --bad:#ff8a8a; } }
+:root {
+  --bg:#f4f6f8; --surface:#ffffff; --ink:#0f2a44; --muted:#5b6b7b; --line:#dfe5eb; --soft:#eef6fc;
+  --accent:#0ea5e9; --accent-ink:#0369a1; --ok:#0a7d33; --ok-bg:#e6f6ec; --bad:#b42323; --bad-bg:#fdecec; --warn:#9a5b00; --warn-bg:#fff4e0;
+  --architect:#0b4a6f; --coder:#0ea5e9; --tester:#7dd3fc; --single:#94a3b8;
+}
 * { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui, sans-serif; }
-header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:14px 16px; border-bottom:1px solid var(--line); background:var(--surface); }
-h1 { font-size:17px; margin:0 auto 0 0; }
-select, button { font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:6px 10px; max-width:100%; }
-button { cursor:pointer; }
-:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
-main { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px; padding:12px 16px; }
-section { background:var(--surface); border:1px solid var(--line); border-radius:8px; display:flex; flex-direction:column; height:calc(100vh - 92px); min-height:380px; min-width:0; }
-.head { padding:12px; border-bottom:1px solid var(--line); }
-h2 { font-size:15px; margin:0 0 6px; text-transform:capitalize; }
-.stats { color:var(--muted); font-variant-numeric:tabular-nums; }
-.meter { height:6px; border-radius:3px; background:var(--line); margin:8px 0; overflow:hidden; }
-.meter div { height:100%; width:0; background:var(--accent); transition:width .2s; }
-.status.ok { color:var(--ok); } .status.bad { color:var(--bad); }
-ol { list-style:none; margin:0; padding:6px 12px; overflow:auto; flex:1; }
-li { padding:6px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
-.role { font-weight:600; } .detail { color:var(--muted); white-space:pre-wrap; font-size:12.5px; }
-.empty { color:var(--muted); padding:24px 16px; }
+body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+button, select { font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:7px 12px; }
+button { cursor:pointer; font-weight:600; }
+button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+button:disabled { opacity:.5; cursor:default; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+header { display:flex; align-items:center; gap:14px; padding:14px 20px; background:var(--surface); border-bottom:1px solid var(--line); }
+header h1 { margin:0; font-size:19px; }
+header .sub { color:var(--muted); font-size:13px; }
+.act { display:flex; align-items:center; gap:0; margin-right:4px; }
+.act span { width:22px; height:22px; border:2px solid var(--accent); border-radius:50%; display:grid; place-items:center; font-size:10px; font-weight:700; color:var(--accent); }
+.act i { width:10px; height:2px; background:var(--accent); }
+.badge { margin-left:auto; font-size:12px; font-weight:700; letter-spacing:.04em; padding:5px 10px; border-radius:999px; background:var(--soft); color:var(--accent-ink); white-space:nowrap; }
+.badge.live { background:var(--bad-bg); color:var(--bad); }
+.badge.live::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--bad); margin-right:6px; animation:pulse 1s infinite; }
+@keyframes pulse { 50% { opacity:.25; } }
+.controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px 20px 0; }
+.controls label { display:flex; align-items:center; gap:6px; color:var(--muted); }
+.controls .grow { flex:1; }
+.issue { margin:12px 20px 0; padding:14px 16px; background:var(--surface); border:1px solid var(--line); border-radius:12px; display:grid; grid-template-columns:1fr auto; gap:4px 16px; }
+.issue h2 { margin:0; font-size:17px; }
+.issue .meta { color:var(--muted); font-size:13px; }
+.issue .note { grid-column:1 / -1; margin:4px 0 0; }
+.issue details { grid-column:1 / -1; color:var(--muted); font-size:12.5px; }
+.issue details pre { white-space:pre-wrap; margin:6px 0 0; font:inherit; max-height:120px; overflow:auto; }
+.chip { display:inline-block; font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; background:var(--soft); color:var(--accent-ink); margin-left:6px; vertical-align:2px; }
+.clock { margin:12px 20px 0; display:flex; align-items:center; gap:12px; }
+.clock .track { flex:1; height:8px; border-radius:4px; background:var(--line); overflow:hidden; }
+.clock .track div { height:100%; width:0; background:var(--accent); }
+.clock .text { font-variant-numeric:tabular-nums; color:var(--muted); min-width:250px; text-align:right; }
+.message { margin:12px 20px 0; padding:10px 14px; border-radius:8px; background:var(--warn-bg); color:var(--warn); }
+.message:empty { display:none; }
+main { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px; padding:14px 20px; }
+@media (min-width:1250px) { main.many { grid-template-columns:repeat(5, minmax(0, 1fr)); } main.many ol.feed li { font-size:12px; } }
+.lane { background:var(--surface); border:1px solid var(--line); border-radius:12px; display:flex; flex-direction:column; min-width:0; height:calc(100vh - 330px); min-height:560px; }
+.lane.winner { border-color:var(--ok); box-shadow:0 0 0 1px var(--ok); }
+.lane-head { padding:12px 14px 10px; border-bottom:1px solid var(--line); }
+.lane-head h3 { margin:0; font-size:16px; display:flex; align-items:center; gap:8px; }
+.lane-head .desc { margin:2px 0 8px; color:var(--muted); font-size:12.5px; }
+.pipeline { display:flex; align-items:center; gap:4px; font-size:12px; font-weight:600; }
+.pipeline span { padding:3px 9px; border-radius:999px; border:1px solid var(--line); color:var(--muted); }
+.pipeline span.on { color:#fff; border-color:transparent; }
+.pipeline span.on.architect { background:var(--architect); } .pipeline span.on.coder { background:var(--coder); }
+.pipeline span.on.tester { background:var(--tester); color:var(--ink); } .pipeline span.on.single { background:var(--single); color:var(--ink); }
+.pipeline span.done { color:var(--ink); border-color:var(--ink); }
+.pipeline b { color:var(--muted); font-weight:400; }
+.bar { position:relative; height:16px; margin:10px 0 4px; border-radius:4px; background:var(--line); overflow:visible; display:flex; }
+.bar .seg { height:100%; transition:width .12s linear; }
+.bar .seg.architect { background:var(--architect); } .bar .seg.coder { background:var(--coder); }
+.bar .seg.tester { background:var(--tester); } .bar .seg.single { background:var(--single); }
+.bar .mark { position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--ink); }
+.bar .mark::after { content:attr(data-label); position:absolute; top:-15px; left:3px; font-size:10px; color:var(--muted); white-space:nowrap; }
+.stats { font-variant-numeric:tabular-nums; color:var(--muted); font-size:12.5px; }
+.stats b { color:var(--ink); }
+ol.feed { list-style:none; margin:0; padding:4px 14px; overflow:auto; flex:1; min-height:120px; }
+ol.feed li { padding:6px 0 6px 10px; border-left:3px solid var(--line); margin:4px 0; overflow-wrap:anywhere; font-size:13px; }
+ol.feed li .who { font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-right:6px; }
+ol.feed li .detail { display:block; color:var(--muted); font-size:12px; white-space:pre-wrap; max-height:3.2em; overflow:hidden; }
+ol.feed li.architect { border-left-color:var(--architect); } ol.feed li.coder { border-left-color:var(--coder); }
+ol.feed li.tester { border-left-color:var(--tester); } ol.feed li.single { border-left-color:var(--single); }
+ol.feed li.flag { background:var(--warn-bg); } ol.feed li.edit { background:var(--soft); }
+ol.feed li.ok { background:var(--ok-bg); } ol.feed li.fail, ol.feed li.err { background:var(--bad-bg); }
+ol.feed li.sys { color:var(--muted); }
+.outcome { border-top:1px solid var(--line); padding:10px 14px 12px; flex:0 1 auto; min-height:0; overflow:auto; }
+.outcome[hidden] { display:none; }
+.verdict { font-weight:700; padding:6px 10px; border-radius:8px; }
+.verdict.ok { background:var(--ok-bg); color:var(--ok); } .verdict.bad { background:var(--bad-bg); color:var(--bad); }
+.verdict.none { background:var(--soft); color:var(--accent-ink); }
+.outcome details { margin-top:8px; }
+.outcome summary { cursor:pointer; color:var(--muted); font-size:12.5px; }
+pre.diff { margin:6px 0 0; max-height:140px; overflow:auto; font:12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background:var(--bg); padding:8px; border-radius:6px; }
+pre.diff .add { color:var(--ok); } pre.diff .del { color:var(--bad); } pre.diff .hunk { color:var(--accent-ink); }
+.empty { color:var(--muted); padding:30px 20px; }
+button.check { margin-top:8px; width:100%; }
+.grade { margin-top:8px; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:12.5px; }
+.grade .head { font-weight:700; }
+.grade ol { margin:6px 0 0; padding-left:18px; color:var(--muted); max-height:6.5em; overflow:auto; }
+.grade .res { margin-top:6px; }
+footer { padding:0 20px 16px; color:var(--muted); font-size:12.5px; display:flex; flex-wrap:wrap; gap:6px 18px; }
+footer b { color:var(--ink); }
+kbd { font:11px ui-monospace, monospace; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; background:var(--surface); }
 </style>
 </head>
 <body>
 <header>
-  <h1>Same bug, same token budget</h1>
-  <label>Run <select id="run"></select></label>
-  <button id="replay">Replay</button>
+  <div class="act" aria-hidden="true"><span>A</span><i></i><span>C</span><i></i><span>T</span></div>
+  <div><h1>Same bug, same token budget</h1><div class="sub">One agent vs. the baseline team vs. the improved team on real Django bugs</div></div>
+  <div class="badge" id="badge">REPLAY · recorded run</div>
 </header>
-<main id="board"><p class="empty">Loading runs…</p></main>
+
+<div class="controls">
+  <label>Bug <select id="pick" aria-label="Bug and budget"></select></label>
+  <button class="primary" id="play">▶ Replay</button>
+  <button id="pause">❚❚ Pause</button>
+  <button id="end">⏭ Show result</button>
+  <label>Speed <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+  <label id="ablate-wrap" hidden><input type="checkbox" id="ablate"> Show ablations</label>
+  <span class="grow"></span>
+  <button id="live" aria-describedby="live-hint">● Run live</button><span id="live-hint" hidden>Runs the real framework again now on django-11532 in its official Docker image, with the model's recorded replies: no model calls and no cost</span>
+</div>
+
+<section class="issue" id="issue" aria-live="polite"></section>
+<div class="clock"><div class="track" role="progressbar" aria-label="Budget clock" aria-valuemin="0" aria-valuemax="100"><div id="clockbar"></div></div><div class="text" id="clocktext"></div></div>
+<div class="message" id="message" role="status"></div>
+<main id="lanes"><p class="empty">Loading runs…</p></main>
+<footer id="footer"></footer>
+
 <script>
-const board = document.getElementById("board"), picker = document.getElementById("run");
-let runs = [], limit = null, timer = null, panels = {};
+const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
-const key = r => `${r.instance} @ ${Number(r.budget).toLocaleString()} tokens`;
+const k = n => n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`;
+const ROLE = { architect: "Architect", coder: "Coder", tester: "Tester", single: "Agent", system: "Framework" };
+const ORDER = ["single", "baseline", "improved", "improved-no-A", "improved-no-B"];
+const DESC = {
+  "single": "One agent works alone",
+  "baseline": "Architect → Coder → Tester, free-form handoffs",
+  "improved": "Same roles + budget shares, case file (A), verified tests (B)",
+  "improved-no-A": "Improved team without the case file (A)",
+  "improved-no-B": "Improved team without verified tests (B)",
+};
+const SECONDS_PER_BUDGET = 40;   // at 1×, the clock crosses the whole budget in about 40 seconds
+
+let runs = [], info = { issues: {}, showcase: [], totals: [] }, lanes = {};
+let clock = 0, maxClock = 1, budget = 1, playing = false, timer = null, liveTimer = null;
+
+function testSummary(output) {
+  const m = /Ran (\d+) tests?[^\n]*\n+\s*(OK[^\n]*|FAILED[^\n]*)/.exec(output || "");
+  return m ? { text: `Ran ${m[1]} tests · ${m[2].trim()}`, ok: m[2].startsWith("OK") } : null;
+}
 
 function describe(e) {
-  if (e.kind === "tool") return [`${e.tool}${e.ok ? "" : " (failed)"}`, Object.values(e.args || {}).join(" · ").slice(0, 180)];
-  if (e.kind === "handoff") return ["handoff", (e.content || "").slice(0, 300)];
-  if (e.kind === "finish") return ["finished turn" + (e.role === "tester" ? (e.passed ? ": tests passed" : ": tests failed") : ""), (e.summary || "").slice(0, 200)];
-  if (e.kind === "compaction") return ["compacted context", `${e.before_chars} chars before`];
-  if (e.kind === "end") return ["run ended", `${e.stop}, ${e.tokens} tokens`];
-  return null;
-}
-
-function build() {
-  board.replaceChildren(); panels = {};
-  const [instance, budget] = picker.value.split("|");
-  for (const r of runs.filter(x => x.instance === instance && x.budget === budget)) {
-    const s = el("section"), head = el("div", "head"), stats = el("div", "stats", "Waiting…"), meter = el("div", "meter"), bar = el("div"), status = el("div", "status"), list = el("ol");
-    meter.setAttribute("role", "progressbar"); meter.setAttribute("aria-label", `${r.system} token use`); meter.setAttribute("aria-valuemin", "0"); meter.setAttribute("aria-valuemax", "100");
-    meter.append(bar); head.append(el("h2", "", r.system), stats, meter, status); s.append(head, list); board.append(s);
-    panels[r.system] = { run: r, stats, meter, bar, status, list, shown: 0 };
+  const role = ROLE[e.role] || e.role, a = e.args || {};
+  switch (e.kind) {
+    case "tool": {
+      if (e.tool === "edit_file") return String(a.path).startsWith(".mabench_scratch/")
+        ? { text: `write scratch script ${a.path.split("/").pop()}`, cls: "" }
+        : { text: `edit ${a.path}`, cls: e.ok ? "edit" : "err", source: e.ok };
+      if (e.tool === "read_file") return { text: `read ${a.path}`, cls: e.ok ? "" : "err" };
+      if (e.tool === "search") return { text: `search "${a.pattern}"${a.path ? " in " + a.path : ""}`, cls: e.ok ? "" : "err" };
+      if (e.tool === "run_command") {
+        const t = testSummary(e.output);
+        const full = String(a.command).replace(/"?\/\S*\/python[0-9.]*"?/g, "python");
+        const cmd = `$ ${full.length > 110 ? full.slice(0, 110) + " …" : full}`;
+        const lines = String(e.output || "").trim().split("\n"), tail = lines.length > 1 ? `${lines[0]} · ${lines[lines.length - 1].slice(0, 100)}` : lines[0];
+        return t ? { text: cmd, detail: t.text, cls: t.ok ? "ok" : "fail" } : { text: cmd, detail: tail, cls: e.ok ? "" : "err" };
+      }
+      return { text: e.tool, detail: JSON.stringify(a).slice(0, 160) };
+    }
+    case "role_share": return { text: `${role} gets ${k(e.allowance)} of the ${k(e.remaining)} tokens left`, cls: "sys" };
+    case "wrap_up": return { text: `${role} reached its ${k(e.limit)} share: asked to wrap up`, cls: "flag" };
+    case "forced_handoff": return { text: `Framework hands off: ${role} used ${k(e.used)} of its ${k(e.limit)} share`, cls: "flag" };
+    case "handoff": return null;  // shown by the finish or forced_handoff event that precedes it
+    case "anchors": return { text: "Code anchors passed to the Coder", detail: (e.anchors || []).map(x => `${x.file} lines ${x.start_line}–${x.end_line}`).join("\n"), cls: "sys" };
+    case "case_file": return null;
+    case "edit_nudge": return { text: "Edit checkpoint: Coder told to make its edit now", cls: "flag" };
+    case "edit_lock_refused": return { text: `Edit lock: ${e.tool} refused, edit first`, cls: "flag" };
+    case "verdict_nudge": return { text: "Tester told to give its verdict", cls: "flag" };
+    case "verdict_lock_refused": return { text: `Verdict lock: ${e.tool} refused`, cls: "flag" };
+    case "tool_refused": return { text: `${e.tool} refused for ${role}`, cls: "flag" };
+    case "patch_snapshot": return { text: `Patch handed to the Tester: ${(e.files || []).join(", ")}`, cls: "edit" };
+    case "tester_skipped": return { text: `Tester skipped: ${e.reason}`, cls: "sys" };
+    case "escalate": return { text: `Escalated back to the Architect after ${e.after_failures} failed rounds`, cls: "flag" };
+    case "compaction": return { text: "Context compacted to stay within the window", cls: "sys" };
+    case "finish":
+      if (e.forced) return null;
+      if (e.role === "tester") return { text: `Tester verdict: ${e.passed ? "PASS" : "FAIL"}`, detail: (e.summary || "").slice(0, 200), cls: e.passed ? "ok" : "fail" };
+      return { text: { architect: "Architect hands off to the Coder", coder: "Coder hands off to the Tester" }[e.role] || `${role} finished`, detail: (e.summary || "").slice(0, 200), cls: "sys" };
+    case "end": return { text: e.stop === "finished" ? "Run finished" : e.stop === "token_budget" ? "Run stopped: token budget used up" : `Run stopped: ${e.stop}`, cls: e.stop === "finished" ? "sys" : "fail" };
+    default: return null;
   }
 }
 
-function render(p, events) {
-  const visible = limit === null ? events : events.slice(0, limit);
-  if (visible.length < p.shown) { p.list.replaceChildren(); p.shown = 0; }
-  for (const e of visible.slice(p.shown)) {
-    const d = describe(e); if (!d) continue;
-    const li = el("li"); li.append(el("span", "role", `${e.role}: `), el("span", "", d[0]));
-    if (d[1]) li.append(el("div", "detail", d[1]));
-    p.list.append(li); p.list.scrollTop = p.list.scrollHeight;
+function prepare(run) {
+  // Put every event on the token clock: the run's total tokens used when it happened.
+  let used = 0, prev = 0;
+  const spend = [], marks = [], shown = [];
+  for (const e of run.events) {
+    if (e.kind === "llm_response") { used = Number(e.used); spend.push({ at: used, role: e.role, delta: used - prev }); prev = used; continue; }
+    if (e.kind === "role_share") marks.push({ at: used, pos: Number(budget) - Number(e.remaining) + Number(e.allowance), role: e.role });
+    const d = describe(e);
+    if (d) shown.push({ at: used, role: e.role === "system" ? null : e.role, tool: e.kind === "tool", ...d });
   }
-  p.shown = visible.length;
-  const use = [...visible].reverse().find(e => e.kind === "llm_response"), end = visible.find(e => e.kind === "end");
-  if (use) {
-    const pct = Math.min(100, 100 * use.used / use.budget);
-    p.stats.textContent = `${use.used.toLocaleString()} / ${use.budget.toLocaleString()} tokens`;
-    p.bar.style.width = pct + "%"; p.meter.setAttribute("aria-valuenow", Math.round(pct));
-  } else { p.stats.textContent = "Waiting…"; p.bar.style.width = "0"; }
-  p.status.textContent = end ? `Stopped: ${end.stop}` : "Running";
-  p.status.className = "status " + (end ? (end.stop === "finished" ? "ok" : "bad") : "");
-  return events.length;
+  const end = run.events.find(e => e.kind === "end");
+  return { ...run, spend, marks, shown, final: used, done: Boolean(end), end };
 }
 
-async function tick() {
-  let longest = 0;
-  await Promise.all(Object.values(panels).map(async p => {
-    const q = new URLSearchParams(p.run);
-    const res = await fetch("/api/trace?" + q);
-    if (res.ok) longest = Math.max(longest, render(p, await res.json()));
-  }));
-  if (limit !== null) { limit += 1; if (limit > longest) limit = null; }
-  timer = setTimeout(tick, limit === null ? 1000 : 350);
+function buildLane(system, data) {
+  const art = el("article", "lane"), head = el("div", "lane-head"), h = el("h3", "", system);
+  const roles = system === "single" ? ["single"] : ["architect", "coder", "tester"];
+  const pipe = el("div", "pipeline");
+  roles.forEach((r, i) => { if (i) pipe.append(el("b", "", "→")); const s = el("span", r, ROLE[r]); s.dataset.role = r; pipe.append(s); });
+  const bar = el("div", "bar"), stats = el("div", "stats"), feed = el("ol", "feed"), out = el("div", "outcome");
+  bar.setAttribute("role", "img");
+  for (const r of roles) { const s = el("div", "seg " + r); s.dataset.role = r; bar.append(s); }
+  out.hidden = true;
+  head.append(h, el("p", "desc", DESC[system] || ""), pipe, bar, stats);
+  art.append(head, feed, out);
+  return { system, data, art, pipe, bar, stats, feed, out, shownCount: -1, markCount: -1 };
 }
 
-async function loadRuns() {
-  runs = await (await fetch("/api/runs")).json();
-  const seen = new Set(); picker.replaceChildren();
+function renderLane(L) {
+  const d = L.data, t = d.done ? clock : Infinity;
+  const spent = {}; let total = 0, tools = 0, edits = 0, active = null;
+  for (const s of d.spend) if (s.at <= t) { spent[s.role] = (spent[s.role] || 0) + s.delta; total = s.at; active = s.role; }
+  for (const seg of L.bar.children) if (seg.classList.contains("seg")) seg.style.width = `${Math.min(100, 100 * (spent[seg.dataset.role] || 0) / budget)}%`;
+  const marks = d.marks.filter(m => m.at <= t).slice(-1);  // the current role's share; unused tokens flow forward
+  const markKey = marks.map(m => m.pos).join();
+  if (markKey !== L.markCount) {
+    L.bar.querySelectorAll(".mark").forEach(m => m.remove());
+    for (const m of marks) { const x = el("div", "mark"); x.style.left = `${Math.min(100, 100 * m.pos / budget)}%`; x.dataset.label = `${ROLE[m.role]} share`; x.title = `${ROLE[m.role]} share ends here`; L.bar.append(x); }
+    L.markCount = markKey;
+  }
+  L.bar.setAttribute("aria-label", `${L.system}: ${total.toLocaleString()} of ${budget.toLocaleString()} tokens used`);
+  const visible = d.shown.filter(e => e.at <= t);
+  for (const e of visible) { if (e.tool) tools++; if (e.source) edits++; }
+  L.stats.innerHTML = "";
+  L.stats.append(el("b", "", total.toLocaleString()), ` / ${budget.toLocaleString()} tokens · `, el("b", "", tools), " tool calls · ", el("b", "", edits), edits === 1 ? " source edit" : " source edits");
+  const finished = d.done && clock >= d.final;
+  for (const s of L.pipe.querySelectorAll("span")) {
+    const r = s.dataset.role, seen = d.spend.some(x => x.role === r && x.at <= t);
+    s.className = r + (r === active && !finished ? " on" : seen ? " done" : "");
+  }
+  if (visible.length !== L.shownCount) {
+    if (visible.length < L.shownCount) L.feed.replaceChildren();
+    for (const e of visible.slice(Math.max(0, L.feed.children.length))) {
+      const li = el("li", [e.role || "", e.cls || ""].join(" ").trim());
+      if (e.role) li.append(el("span", "who", ROLE[e.role] || e.role));
+      li.append(el("span", "", e.text));
+      if (e.detail) li.append(el("span", "detail", e.detail));
+      L.feed.append(li);
+    }
+    L.feed.scrollTop = L.feed.scrollHeight;
+    L.shownCount = visible.length;
+  }
+  L.out.hidden = !finished;
+  L.art.classList.toggle("winner", finished && d.resolved === true);
+  if (finished && !L.out.childElementCount) renderOutcome(L);
+}
+
+function renderOutcome(L) {
+  const d = L.data, patch = (d.result && d.result.patch) || "";
+  const v = d.resolved === true ? ["ok", "✓ Official SWE-bench tests pass: resolved"]
+          : d.resolved === false ? ["bad", "✗ Official SWE-bench tests fail: not resolved"]
+          : isLive() ? ["none", patch.trim() ? "Live run: not scored yet. Check the patch with the official tests below" : "Live run: empty patch, nothing to check"]
+          : ["none", "Not scored by the harness (scripted run)"];
+  L.out.append(el("div", "verdict " + v[0], v[1]));
+  if (!patch.trim()) { L.out.append(el("div", "stats", "Empty patch: no source code was changed.")); return; }
+  if (info.grade && !L.system.startsWith("improved-") && !instanceNow().startsWith("sample__")) {
+    const b = el("button", "check", "▶ Check this patch with the official tests now");
+    b.onclick = () => startGrade(L);
+    L.out.append(b);
+    L.gradeBox = el("div", "grade"); L.gradeBox.hidden = true; L.out.append(L.gradeBox);
+    if (lastGrade && lastGrade.system === L.system && lastGrade.budget === String(budget) && lastGrade.instance === instanceNow()) followGrade(L);
+  }
+  const files = [...patch.matchAll(/^diff --git a\/(\S+)/gm)].map(m => m[1]);
+  const det = el("details"), sum = el("summary", "", `Patch · ${files.join(", ")}`), pre = el("pre", "diff");
+  for (const line of patch.split("\n")) {
+    const cls = line.startsWith("+") && !line.startsWith("+++") ? "add" : line.startsWith("-") && !line.startsWith("---") ? "del" : line.startsWith("@@") ? "hunk" : "";
+    pre.append(el("span", cls, line + "\n"));
+  }
+  det.append(sum, pre); det.open = true; L.out.append(det);
+}
+
+function renderAll() {
+  Object.values(lanes).forEach(renderLane);
+  const pct = Math.min(100, 100 * clock / maxClock);
+  $("clockbar").style.width = `${pct}%`;
+  $("clockbar").parentElement.setAttribute("aria-valuenow", Math.round(pct));
+  const anyLive = Object.values(lanes).some(L => !L.data.done);
+  $("clocktext").textContent = anyLive ? "Following the run as it happens" : `Budget clock: ${Math.min(clock, maxClock).toLocaleString()} tokens used (budget ${budget.toLocaleString()})`;
+}
+
+function step() {
+  clock += Number($("speed").value) * budget / SECONDS_PER_BUDGET / 10;
+  if (clock >= maxClock) { clock = maxClock; stop(); }
+  renderAll();
+}
+function play() { if (clock >= maxClock) reset(); playing = true; clearInterval(timer); timer = setInterval(step, 100); $("pause").textContent = "❚❚ Pause"; }
+function stop() { playing = false; clearInterval(timer); }
+function reset() { clock = 0; Object.values(lanes).forEach(L => { L.feed.replaceChildren(); L.out.replaceChildren(); L.shownCount = -1; L.markCount = -1; }); renderAll(); }
+
+async function fetchRun(r) {
+  const res = await fetch("/api/run?" + new URLSearchParams(r));
+  if (!res.ok) throw new Error(`could not load ${r.system}`);
+  return prepare(await res.json());
+}
+
+async function load(keepClock) {
+  stop(); clearTimeout(liveTimer);
+  const [instance, b] = $("pick").value.split("|");
+  budget = Number(b);
+  const showAblations = $("ablate").checked;
+  const chosen = runs.filter(r => r.instance === instance && r.budget === b);
+  $("ablate-wrap").hidden = !chosen.some(r => r.system.startsWith("improved-"));
+  const wanted = chosen.filter(r => showAblations || !r.system.startsWith("improved-")).sort((x, y) => ORDER.indexOf(x.system) - ORDER.indexOf(y.system));
+  const data = await Promise.all(wanted.map(fetchRun));
+  if (!keepClock) { lanes = {}; $("lanes").replaceChildren(); }
+  data.forEach(d => {
+    const sys = wanted[data.indexOf(d)].system;
+    if (lanes[sys]) { lanes[sys].data = d; } else { lanes[sys] = buildLane(sys, d); $("lanes").append(lanes[sys].art); }
+  });
+  $("lanes").classList.toggle("many", wanted.length > 3);
+  maxClock = Math.max(1, ...data.map(d => d.final));
+  const live = data.some(d => !d.done);
+  const scripted = instance.startsWith("sample__") || instance.startsWith("live__");
+  $("badge").textContent = live ? "LIVE · running now" : scripted ? "LIVE RUN · finished" : "REPLAY · recorded run";
+  $("badge").className = "badge" + (live || scripted ? " live" : "");
+  showIssue(instance, b);
+  if (live) { clock = maxClock; renderAll(); liveTimer = setTimeout(() => load(true), 1000); }
+  else if (!keepClock) { clock = 0; renderAll(); }
+  else { clock = maxClock; renderAll(); }
+}
+
+function showIssue(instance, b) {
+  const live = instance.startsWith("live__"), real = live ? instance.slice(6) : instance;
+  const box = $("issue"), meta = info.issues[real] || {}, sc = live ? null : info.showcase.find(s => s.instance === instance && s.budget === b);
+  box.replaceChildren();
+  const scripted = instance.startsWith("sample__");
+  const h = el("h2", "", sc ? sc.title : live ? `Live now: the real framework on ${real.replace("django__", "")}` : scripted ? "Live: the real framework on a tiny scripted bug" : instance);
+  const cat = meta.category ? (meta.category === "multi" ? "multi-file fix" : "single-file fix") : "scripted sample";
+  const m = el("div", "meta"); m.append(`${instance} · budget ${Number(b).toLocaleString()} tokens`); m.append(el("span", "chip", cat));
+  box.append(h, m);
+  if (sc) box.append(el("p", "note", sc.note));
+  if (live) box.append(el("p", "note", "The framework runs again now, in the official Docker image of this issue: every file read, edit and test command happens live. Only the model is replaced: each call returns the reply and token counts the model gave in our recorded run, so there are no model calls and no cost. When it ends, check the patch with the official tests."));
+  if (scripted) box.append(el("p", "note", "Bug: add(2, 3) returns -1 instead of 5. The model's replies are scripted, so this costs nothing; the budget ledger, role shares, handoffs, file edits and test commands are the real framework code running now."));
+  if (meta.problem) { const det = el("details"), s = el("summary", "", "Bug report"); det.append(s, el("pre", "", meta.problem)); box.append(det); }
+}
+
+function fillPicker(select) {
+  const pick = $("pick"), seen = new Set(), sc = el("optgroup"), all = el("optgroup");
+  sc.label = "Showcase"; all.label = "All recorded runs";
+  pick.replaceChildren();
+  for (const s of info.showcase) if (runs.some(r => r.instance === s.instance && r.budget === s.budget)) {
+    const o = el("option", "", `${s.title}  (${s.instance.replace("django__", "")}, ${k(Number(s.budget))})`); o.value = `${s.instance}|${s.budget}`; sc.append(o); seen.add(o.value);
+  }
   for (const r of runs) {
     const v = `${r.instance}|${r.budget}`;
-    if (!seen.has(v)) { seen.add(v); const o = el("option", "", key(r)); o.value = v; picker.append(o); }
+    if (seen.has(v)) continue; seen.add(v);
+    const label = r.instance.startsWith("live__") ? `Live now: ${r.instance.slice(6).replace("django__", "")}` : r.instance;
+    const o = el("option", "", `${label} @ ${k(Number(r.budget))}`); o.value = v; all.append(o);
   }
-  if (!runs.length) { board.replaceChildren(el("p", "empty", "No runs found. Start the demo with --sample or point it at a results folder.")); return; }
-  build(); tick();
+  if (sc.children.length) pick.append(sc);
+  if (all.children.length) pick.append(all);
+  if (select) pick.value = select;
 }
-picker.onchange = () => { clearTimeout(timer); limit = null; build(); tick(); };
-document.getElementById("replay").onclick = () => { clearTimeout(timer); limit = 1; Object.values(panels).forEach(p => { p.list.replaceChildren(); p.shown = 0; }); tick(); };
-loadRuns().catch(() => board.replaceChildren(el("p", "empty", "Could not reach the demo server.")));
+
+function footer() {
+  const f = $("footer"); f.replaceChildren();
+  const row = info.totals.filter(t => t.budget === "400000" && ["improved", "single", "baseline"].includes(t.system) && t.resolved !== null);
+  if (row.length) {
+    const s = el("span"); s.append(`All ${row[0].n} test bugs at 400k tokens, official harness: `);
+    row.sort((a, b) => b.resolved - a.resolved).forEach((t, i) => { if (i) s.append(" · "); s.append(el("b", "", `${t.system} ${t.resolved}/${t.n}`)); });
+    f.append(s);
+  }
+  f.append(el("span", "", "Recorded with code v3-frozen and Gemini 3.8 Flash; the page reads the trace, result and verdict files directly."));
+  const keys = el("span"); keys.append(el("kbd", "", "Space"), " play/pause  ", el("kbd", "", "R"), " replay  ", el("kbd", "", "E"), " show result"); f.append(keys);
+}
+
+const instanceNow = () => $("pick").value.split("|")[0];
+const isLive = () => instanceNow().startsWith("live__");
+let gradeTimer, lastGrade = null;  // the check keeps running on the server when another bug is shown
+async function startGrade(L) {
+  $("message").textContent = "";
+  const q = new URLSearchParams({ system: L.system, budget: String(budget), instance: instanceNow() });
+  const res = await fetch("/api/grade?" + q, { method: "POST" }), body = await res.json();
+  if (!res.ok) { $("message").textContent = body.error || "Could not start the official check."; return; }
+  if (!body.started) { $("message").textContent = "An official check is already running."; return; }
+  lastGrade = { system: L.system, budget: String(budget), instance: instanceNow() };
+  followGrade(L);
+}
+
+function followGrade(L) {
+  L.gradeBox.hidden = false;
+  const det = L.out.querySelector("details"); if (det) det.open = false;  // make room: the patch stays one click away
+  L.out.scrollTop = L.out.scrollHeight;
+  clearInterval(gradeTimer);
+  gradeTimer = setInterval(() => pollGrade(L).catch(e => { clearInterval(gradeTimer); $("message").textContent = String(e); }), 1000);
+  pollGrade(L);
+}
+
+async function pollGrade(L) {
+  const s = await (await fetch("/api/grade")).json(), box = L.gradeBox;
+  if (!box || !s.run_id) return;
+  box.replaceChildren();
+  const who = `${s.system} patch · ${s.instance.replace("django__", "")}`;
+  box.append(el("div", "head", s.running ? `Official SWE-bench harness running… ${s.seconds}s  (${who})` : `Official SWE-bench harness finished in ${s.seconds}s  (${who})`));
+  const steps = el("ol");
+  for (const line of (s.steps && s.steps.length ? s.steps : s.lines.slice(-6))) steps.append(el("li", "", line));
+  box.append(steps); steps.scrollTop = steps.scrollHeight;
+  if (s.running) { L.out.scrollTop = L.out.scrollHeight; return; }
+  clearInterval(gradeTimer);
+  if (s.error || !s.report) { box.append(el("div", "verdict none res", s.error || "No report.")); return; }
+  const r = s.report, f = r.FAIL_TO_PASS || { pass: 0, fail: 0 }, p = r.PASS_TO_PASS || { pass: 0, fail: 0 };
+  box.append(el("div", "verdict res " + (r.resolved ? "ok" : "bad"),
+    `${r.resolved ? "✓ Resolved" : "✗ Not resolved"}: ${f.pass} of ${f.pass + f.fail} tests for the bug now pass, ${p.pass} of ${p.pass + p.fail} existing tests still pass`));
+  if (f.failed && f.failed.length) box.append(el("div", "stats", "Still failing: " + f.failed.join(", ")));
+  L.out.scrollTop = L.out.scrollHeight;
+}
+
+async function startLive() {
+  $("message").textContent = "";
+  const res = await fetch("/api/live", { method: "POST" }), body = await res.json();
+  if (!res.ok) { $("message").textContent = body.error || "Could not start the live run."; return; }
+
+  $("message").textContent = "Starting the Docker containers…";
+  for (let i = 0; i < 60; i++) {
+    runs = await (await fetch("/api/runs")).json();
+    const r = runs.find(x => x.instance.startsWith("live__")) || runs.find(x => x.instance.startsWith("sample__"));
+    if (r) { $("message").textContent = ""; fillPicker(`${r.instance}|${r.budget}`); return load(); }
+    await new Promise(ok => setTimeout(ok, 300));
+  }
+}
+
+async function init() {
+  [runs, info] = await Promise.all([fetch("/api/runs").then(r => r.json()), fetch("/api/overview").then(r => r.json())]);
+  footer();
+  if (!runs.length) { $("lanes").replaceChildren(el("p", "empty", "No runs found. Start with: python -m mabench.demo   (bundled runs) or point it at a results folder.")); return; }
+  fillPicker();
+  await load();
+}
+
+$("play").onclick = () => play();
+$("pause").onclick = () => { if (playing) { stop(); $("pause").textContent = "▶ Resume"; } else if (clock < maxClock) { play(); $("pause").textContent = "❚❚ Pause"; } };
+$("end").onclick = () => { stop(); clock = maxClock; renderAll(); };
+$("pick").onchange = () => load();
+$("ablate").onchange = () => load();
+$("live").onclick = () => startLive().catch(e => { $("message").textContent = String(e); });
+document.addEventListener("keydown", e => {
+  if (["INPUT", "SELECT"].includes(e.target.tagName)) return;
+  if (e.key === " ") { e.preventDefault(); $("pause").click(); }
+  else if (e.key === "r" || e.key === "R") play();
+  else if (e.key === "e" || e.key === "E") $("end").click();
+});
+init().catch(() => $("lanes").replaceChildren(el("p", "empty", "Could not reach the demo server. Is python -m mabench.demo running?")));
 </script>
 </body>
 </html>

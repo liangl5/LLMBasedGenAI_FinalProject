@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-12774",
+  "system": "baseline",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/db/models/query.py b/django/db/models/query.py\nindex d9c9b0db04..e7786fb19a 100644\n--- a/django/db/models/query.py\n+++ b/django/db/models/query.py\n@@ -689,8 +689,19 @@ class QuerySet:\n         \"\"\"\n         assert not self.query.is_sliced, \\\n             \"Cannot use 'limit' or 'offset' with in_bulk\"\n-        if field_name != 'pk' and not self.model._meta.get_field(field_name).unique:\n-            raise ValueError(\"in_bulk()'s field_name must be a unique field but %r isn't.\" % field_name)\n+        if field_name != 'pk':\n+            field = self.model._meta.get_field(field_name)\n+            if not (\n+                field.unique\n+                or any(\n+                    constraint.fields == (field.name,)\n+                    for constraint in (\n+                        *self.model._meta.total_unique_constraints,\n+                        *field.model._meta.total_unique_constraints,\n+                    )\n+                )\n+            ):\n+                raise ValueError(\"in_bulk()'s field_name must be a unique field but %r isn't.\" % field_name)\n         if id_list is not None:\n             if not id_list:\n                 return {}\n",
+  "tokens": 749929,
+  "input_tokens": 715780,
+  "output_tokens": 34149,
+  "cached_tokens": 316453,
+  "by_role": {
+    "architect": 523567,
+    "coder": 186177,
+    "tester": 40185
+  },
+  "llm_calls": 84,
+  "max_steps": 160,
+  "tool_calls": 80,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 649.534,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ffc357b6",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": false,
+    "role_budget": false,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-03T06:34:16+00:00",
+  "category": "single"
+}

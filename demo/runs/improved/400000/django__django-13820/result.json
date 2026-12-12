@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-13820",
+  "system": "improved",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/db/migrations/loader.py b/django/db/migrations/loader.py\nindex 95a5062ec9..5141244683 100644\n--- a/django/db/migrations/loader.py\n+++ b/django/db/migrations/loader.py\n@@ -88,15 +88,15 @@ class MigrationLoader:\n                     continue\n                 raise\n             else:\n-                # Empty directories are namespaces.\n-                # getattr() needed on PY36 and older (replace w/attribute access).\n-                if getattr(module, '__file__', None) is None:\n-                    self.unmigrated_apps.add(app_config.label)\n-                    continue\n                 # Module is not a package (e.g. migrations.py).\n                 if not hasattr(module, '__path__'):\n                     self.unmigrated_apps.add(app_config.label)\n                     continue\n+                # Empty directories are namespaces.\n+                # getattr() needed on PY36 and older (replace w/attribute access).\n+                if getattr(module, '__file__', None) is None and not isinstance(module.__path__, list):\n+                    self.unmigrated_apps.add(app_config.label)\n+                    continue\n                 # Force a reload if it's already loaded (tests need this)\n                 if was_loaded:\n                     reload(module)\n",
+  "tokens": 350495,
+  "input_tokens": 331650,
+  "output_tokens": 18845,
+  "cached_tokens": 86164,
+  "by_role": {
+    "architect": 158268,
+    "coder": 132376,
+    "tester": 59851
+  },
+  "llm_calls": 43,
+  "max_steps": 80,
+  "tool_calls": 41,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 240.723,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-03T03:27:18+00:00",
+  "category": "single"
+}
