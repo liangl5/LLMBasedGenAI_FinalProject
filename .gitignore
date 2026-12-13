@@ -8,3 +8,5 @@ __pycache__/
 data/*.parquet
 results/
 logs/
+Final_Presentation.pdf
+Speaker_Script.pdf
