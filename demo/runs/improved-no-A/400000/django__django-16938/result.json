@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-16938",
+  "system": "improved-no-A",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/core/serializers/python.py b/django/core/serializers/python.py\nindex 36048601af..2ca977948f 100644\n--- a/django/core/serializers/python.py\n+++ b/django/core/serializers/python.py\n@@ -79,7 +79,12 @@ class Serializer(base.Serializer):\n                     return self._value_from_field(value, value._meta.pk)\n \n                 def queryset_iterator(obj, field):\n-                    return getattr(obj, field.name).only(\"pk\").iterator()\n+                    return (\n+                        getattr(obj, field.name)\n+                        .only(\"pk\")\n+                        .select_related(None)\n+                        .iterator()\n+                    )\n \n             m2m_iter = getattr(obj, \"_prefetched_objects_cache\", {}).get(\n                 field.name,\ndiff --git a/django/core/serializers/xml_serializer.py b/django/core/serializers/xml_serializer.py\nindex 1d3269c41a..2e23b8df7a 100644\n--- a/django/core/serializers/xml_serializer.py\n+++ b/django/core/serializers/xml_serializer.py\n@@ -155,7 +155,12 @@ class Serializer(base.Serializer):\n                     self.xml.addQuickElement(\"object\", attrs={\"pk\": str(value.pk)})\n \n                 def queryset_iterator(obj, field):\n-                    return getattr(obj, field.name).only(\"pk\").iterator()\n+                    return (\n+                        getattr(obj, field.name)\n+                        .only(\"pk\")\n+                        .select_related(None)\n+                        .iterator()\n+                    )\n \n             m2m_iter = getattr(obj, \"_prefetched_objects_cache\", {}).get(\n                 field.name,\n",
+  "tokens": 265109,
+  "input_tokens": 255898,
+  "output_tokens": 9211,
+  "cached_tokens": 15076,
+  "by_role": {
+    "architect": 150917,
+    "coder": 43234,
+    "tester": 70958
+  },
+  "llm_calls": 49,
+  "max_steps": 80,
+  "tool_calls": 46,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 208.715,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "c3825fdc",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-03T04:11:37+00:00",
+  "category": "multi"
+}

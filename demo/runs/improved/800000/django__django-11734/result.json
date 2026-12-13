@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-11734",
+  "system": "improved",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\nindex 35f3c5e1ea..8e55bd092d 100644\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -1702,7 +1702,9 @@ class Query(BaseExpression):\n         handle.\n         \"\"\"\n         filter_lhs, filter_rhs = filter_expr\n-        if isinstance(filter_rhs, F):\n+        if isinstance(filter_rhs, OuterRef):\n+            filter_expr = (filter_lhs, OuterRef(filter_rhs))\n+        elif isinstance(filter_rhs, F):\n             filter_expr = (filter_lhs, OuterRef(filter_rhs.name))\n         # Generate the inner query.\n         query = Query(self.model)\n",
+  "tokens": 705189,
+  "input_tokens": 681227,
+  "output_tokens": 23962,
+  "cached_tokens": 289692,
+  "by_role": {
+    "architect": 310533,
+    "coder": 285622,
+    "tester": 109034
+  },
+  "llm_calls": 82,
+  "max_steps": 160,
+  "tool_calls": 81,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 330.07,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T06:02:20+00:00",
+  "category": "multi"
+}

@@ -1,0 +1,36 @@
+{
+  "instance_id": "django__django-11790",
+  "system": "single",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/contrib/auth/forms.py b/django/contrib/auth/forms.py\nindex a0cfed0995..dfdc9a932d 100644\n--- a/django/contrib/auth/forms.py\n+++ b/django/contrib/auth/forms.py\n@@ -191,7 +191,9 @@ class AuthenticationForm(forms.Form):\n \n         # Set the max length and label for the \"username\" field.\n         self.username_field = UserModel._meta.get_field(UserModel.USERNAME_FIELD)\n-        self.fields['username'].max_length = self.username_field.max_length or 254\n+        username_max_length = self.username_field.max_length or 254\n+        self.fields['username'].max_length = username_max_length\n+        self.fields['username'].widget.attrs['maxlength'] = str(username_max_length)\n         if self.fields['username'].label is None:\n             self.fields['username'].label = capfirst(self.username_field.verbose_name)\n \n",
+  "tokens": 409654,
+  "input_tokens": 390765,
+  "output_tokens": 18889,
+  "cached_tokens": 196448,
+  "by_role": {
+    "single": 409654
+  },
+  "llm_calls": 34,
+  "max_steps": 80,
+  "tool_calls": 33,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 288.512,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ae749257",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": false,
+    "role_budget": false,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-03T03:50:47+00:00",
+  "category": "single"
+}

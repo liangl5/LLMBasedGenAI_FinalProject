@@ -1,7 +1,12 @@
 """The one toolset every agent in every system receives."""
+import re
 
-MAX_TOOL_OUTPUT = 8000
-MAX_READ_LINES = 400
+from .sandbox import SCRATCH, repo_path
+
+MAX_TOOL_OUTPUT = 6000
+MAX_READ_LINES = 200
+WRITE_LIMITED_ROLES = ("architect", "tester")
+REFUSED = "ERROR: refused"
 
 
 def _schema(name, description, required=(), **props):
@@ -12,7 +17,7 @@ def _schema(name, description, required=(), **props):
 _STR, _INT, _BOOL = {"type": "STRING"}, {"type": "INTEGER"}, {"type": "BOOLEAN"}
 
 TOOL_SCHEMAS = [
-    _schema("read_file", "Read a repository file with line numbers (up to 400 lines).", ["path"],
+    _schema("read_file", "Read a repository file with line numbers (up to 200 lines from start_line).", ["path"],
             path=_STR, start_line=_INT),
     _schema("search", "Search Python files with a regular expression.", ["pattern"], pattern=_STR, path=_STR),
     _schema("edit_file", "Replace one exact, unique string. With empty old_text, create a new file.",
@@ -63,11 +68,32 @@ _HANDLERS = {"read_file": _read, "search": lambda s, pattern, path=".": s.search
              "edit_file": _edit, "run_command": _run}
 
 
-def execute_tool(sandbox, name: str, args: dict) -> str:
+# A command whose exit code says whether the fix works: a test runner, or Python running a test file or a script in
+# scratch. Commands that only mention such files (mkdir, cat, git diff) are not evidence.
+TEST_RUNNER = re.compile(r"runtests\.py|pytest|-m unittest|-m django test|manage\.py test")
+PY_SCRIPT = re.compile(r"python[\d.]*\"?\s+(?:-\S+\s+)*(?:\S*/)?(?:" + re.escape(SCRATCH) + r"/\S+|test_\w*)\.py\b")
+
+
+def is_evidence(command: str) -> bool:
+    command = str(command)
+    return bool(TEST_RUNNER.search(command) or PY_SCRIPT.search(command))
+
+
+def is_scratch(path) -> bool:
+    try:
+        norm = repo_path(str(path))
+    except ValueError:
+        return False
+    return norm == SCRATCH or norm.startswith(SCRATCH + "/")
+
+
+def execute_tool(sandbox, name: str, args: dict, role: str | None = None) -> str:
     """Tool failures go back to the model as text so one bad call cannot end a run."""
     handler = _HANDLERS.get(name)
     if handler is None:
         return f"ERROR: unknown tool {name}"
+    if name == "edit_file" and role in WRITE_LIMITED_ROLES and not is_scratch(args.get("path", "")):
+        return f"{REFUSED}: the {role} may only write files under {SCRATCH}/"
     try:
         return truncate(handler(sandbox, **args))
     except (TypeError, ValueError, OSError, UnicodeError) as e:

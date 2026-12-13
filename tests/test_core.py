@@ -28,9 +28,9 @@ def test_ledger_step_limit():
 def test_spend_guard_survives_restart_and_caps(tmp_path):
     path = tmp_path / "spend.jsonl"
     guard = SpendGuard(path, 1.0, 1.0, 2.0)
-    assert guard.admit(400_000)        # worst case $0.80
-    assert not guard.admit(200_000)    # would reach $1.20
-    guard.release(400_000)
+    assert guard.admit(600_000)        # reserve 600k x (0.9 x $1 + 0.1 x $2) = $0.66
+    assert not guard.admit(400_000)    # another $0.44 would reach $1.10
+    guard.release(600_000)
     guard.add(500_000, 0)
     assert SpendGuard(path, 1.0, 1.0, 2.0).total == pytest.approx(0.5)
     with pytest.raises(SpendCapReached):

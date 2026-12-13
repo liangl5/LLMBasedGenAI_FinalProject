@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-17084",
+  "system": "improved",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\nindex 13a6809dd8..18aa8b77f3 100644\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -417,6 +417,7 @@ class Query(BaseExpression):\n             self.append_annotation_mask([alias])\n             refs_subquery |= any(\n                 getattr(self.annotations[ref], \"subquery\", False)\n+                or getattr(self.annotations[ref], \"contains_over_clause\", False)\n                 for ref in aggregate.get_refs()\n             )\n             aggregate = aggregate.replace_expressions(replacements)\n",
+  "tokens": 353752,
+  "input_tokens": 337548,
+  "output_tokens": 16204,
+  "cached_tokens": 70331,
+  "by_role": {
+    "architect": 153648,
+    "coder": 160305,
+    "tester": 39799
+  },
+  "llm_calls": 48,
+  "max_steps": 80,
+  "tool_calls": 46,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 244.503,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-03T03:07:26+00:00",
+  "category": "single"
+}

@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-15957",
+  "system": "improved",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/db/models/query.py b/django/db/models/query.py\nindex be0deb90b0..62c4701fca 100644\n--- a/django/db/models/query.py\n+++ b/django/db/models/query.py\n@@ -2145,16 +2145,16 @@ class Prefetch:\n         self.prefetch_through = lookup\n         # `prefetch_to` is the path to the attribute that stores the result.\n         self.prefetch_to = lookup\n-        if queryset is not None and (\n-            isinstance(queryset, RawQuerySet)\n-            or (\n+        if queryset is not None:\n+            if isinstance(queryset, RawQuerySet) or (\n                 hasattr(queryset, \"_iterable_class\")\n                 and not issubclass(queryset._iterable_class, ModelIterable)\n-            )\n-        ):\n-            raise ValueError(\n-                \"Prefetch querysets cannot use raw(), values(), and values_list().\"\n-            )\n+            ):\n+                raise ValueError(\n+                    \"Prefetch querysets cannot use raw(), values(), and values_list().\"\n+                )\n+            if queryset.query.is_sliced:\n+                raise ValueError(\"Prefetch querysets cannot use slices.\")\n         if to_attr:\n             self.prefetch_to = LOOKUP_SEP.join(\n                 lookup.split(LOOKUP_SEP)[:-1] + [to_attr]\n",
+  "tokens": 276497,
+  "input_tokens": 266257,
+  "output_tokens": 10240,
+  "cached_tokens": 10931,
+  "by_role": {
+    "architect": 153850,
+    "coder": 95430,
+    "tester": 27217
+  },
+  "llm_calls": 59,
+  "max_steps": 80,
+  "tool_calls": 56,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 225.593,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-03T03:26:35+00:00",
+  "category": "single"
+}

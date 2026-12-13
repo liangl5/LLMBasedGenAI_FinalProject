@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-14315",
+  "system": "improved",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/db/backends/base/client.py b/django/db/backends/base/client.py\nindex 339f1e863c..d5bb1e841e 100644\n--- a/django/db/backends/base/client.py\n+++ b/django/db/backends/base/client.py\n@@ -23,4 +23,6 @@ class BaseDatabaseClient:\n         args, env = self.settings_to_cmd_args_env(self.connection.settings_dict, parameters)\n         if env:\n             env = {**os.environ, **env}\n+        else:\n+            env = None\n         subprocess.run(args, env=env, check=True)\n",
+  "tokens": 345383,
+  "input_tokens": 326546,
+  "output_tokens": 18837,
+  "cached_tokens": 57898,
+  "by_role": {
+    "architect": 151463,
+    "coder": 158032,
+    "tester": 35888
+  },
+  "llm_calls": 49,
+  "max_steps": 80,
+  "tool_calls": 48,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 246.146,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T03:43:33+00:00",
+  "category": "multi"
+}

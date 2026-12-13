@@ -1,4 +1,5 @@
 """Execution sandboxes. Docker is used for experiments; LocalSandbox only for scripted tests."""
+import os
 import posixpath
 import re
 import shlex
@@ -7,7 +8,15 @@ from pathlib import Path
 
 REPO = "/testbed"
 ACTIVATE = "source /opt/miniconda3/bin/activate testbed"
+# Stale .pyc files can hide an edit made within the same second with the same file size. Every system runs without
+# bytecode caching so a fix is always what gets executed.
+NO_BYTECODE = {"PYTHONDONTWRITEBYTECODE": "1"}
 MAX_SEARCH_HITS = 100
+SCRATCH = ".mabench_scratch"
+# Scratch files, bytecode, and edits to the repository's tests/ directory are never part of a submitted patch:
+# SWE-bench applies its own test patch afterwards, and agent edits to the same test files would conflict with it.
+DIFF = ("git add -N . && git diff HEAD -- . ':(exclude).mabench_scratch' ':(exclude)tests' "
+        "':(exclude,glob)**/__pycache__/**' ':(exclude,glob)**/*.pyc'")
 
 
 class LocalSandbox:
@@ -23,7 +32,7 @@ class LocalSandbox:
     def run(self, command: str, timeout: int = 300):
         try:
             r = subprocess.run(command, shell=True, cwd=self.root, capture_output=True, text=True,
-                               errors="replace", timeout=timeout)
+                               errors="replace", timeout=timeout, env={**os.environ, **NO_BYTECODE})
             return r.returncode, r.stdout + r.stderr
         except subprocess.TimeoutExpired:
             return 124, f"command timed out after {timeout}s"
@@ -52,7 +61,7 @@ class LocalSandbox:
         return "\n".join(hits)
 
     def diff(self) -> str:
-        return self.run("git add -N . && git diff HEAD")[1]
+        return self.run(DIFF)[1]
 
     def close(self) -> None:
         pass
@@ -79,7 +88,8 @@ class DockerSandbox:
                                   timeout=1800).stdout.strip()  # first use may pull a multi-GB image
 
     def _exec(self, script: str, stdin: bytes | None = None, timeout: int = 300):
-        wrapped = f"{ACTIVATE} >/dev/null 2>&1; timeout -k 5 {int(timeout)} bash -c {shlex.quote(script)}"
+        exports = " ".join(f"export {k}={v};" for k, v in NO_BYTECODE.items())
+        wrapped = f"{exports} {ACTIVATE} >/dev/null 2>&1; timeout -k 5 {int(timeout)} bash -c {shlex.quote(script)}"
         try:
             r = subprocess.run([*self.docker, "exec", "-i", "-w", REPO, self.cid, "bash", "-c", wrapped],
                                input=stdin or b"", capture_output=True, timeout=timeout + 30)
@@ -108,7 +118,7 @@ class DockerSandbox:
         return self._exec(script, timeout=60)[1]
 
     def diff(self) -> str:
-        return self._exec("git add -N . && git diff HEAD", timeout=60)[1]
+        return self._exec(DIFF, timeout=60)[1]
 
     def close(self) -> None:
         subprocess.run([*self.docker, "rm", "-f", self.cid], capture_output=True, timeout=60)

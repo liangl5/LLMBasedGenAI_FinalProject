@@ -53,8 +53,8 @@ All systems share the model, tools, step limit (80 LLM calls per 400k tokens) an
 
 | Branch | What it holds |
 |---|---|
-| `main` | Project front page: this README, the final report (`paper/`), the proposal and the deliverables list. The code on `main` is still the original harness (tag `v0-harness`); the final code is at tag `v3-frozen`. |
-| `hl3945/improvements` | Development branch (Haotian): diagnosis, the three improvements, ablation systems, fairness fixes, analysis and merge tools. It also has the full documentation: `docs/experiment_log.md` (every decision and its cost), `docs/diagnosis.md`, `docs/analysis_plan.md`, `docs/test_runs.md`, `docs/gcp_setup.md`, `docs/related_work.md`. Tag **`v3-frozen`** (commit `852b4fc`) on this branch is the exact code behind every test result. |
+| `main` | Everything in one place: the final code (the frozen experiment code plus the demo added after the freeze), the final report (`paper/`), the analysis notebook (`notebooks/`), the demo bundle (`demo/`) and all documentation. The systems on `main` are identical to tag `v3-frozen`; only the demo files (`mabench/demo.py`, `demo.html`, `replay.py`, a `delay` option in `FakeLLM`) changed after the freeze. |
+| `hl3945/improvements` | Development history (Haotian), merged into `main`: diagnosis, the three improvements, ablation systems, fairness fixes, analysis and merge tools. It also has the full documentation: `docs/experiment_log.md` (every decision and its cost), `docs/diagnosis.md`, `docs/analysis_plan.md`, `docs/test_runs.md`, `docs/gcp_setup.md`, `docs/related_work.md`. Tag **`v3-frozen`** (commit `852b4fc`) on this branch is the exact code behind every test result. |
 | `zz3558/runs` | Zhenjie's test-split results: shards 1 2 3 7, 145 runs (137 finished, 8 lost to API rate limits), $86.47. `runs/zhenjie/final_zhenjie.tgz` with its SHA-256. |
 | `ll3945/runs` | Luke's test-split results: shards 4 5 6 8, plus the phase 2 ablations for shards 9 and 10; 136 runs, $86.47. `runs/luke/final_luke.tgz` with its SHA-256. |
 | `hl3945/runs` | Haotian's test-split results: shards 9 10, 42 runs, $26.52. `runs/haotian/final_haotian.tgz` with its SHA-256. |
@@ -70,12 +70,14 @@ Requires Python 3.10+ and Git. Docker (x86-64) is needed only for real runs. On 
 ```bash
 git clone https://github.com/liangl5/LLMBasedGenAI_FinalProject.git
 cd LLMBasedGenAI_FinalProject
-git checkout v3-frozen            # the code that produced every result
 python -m venv .venv
 source .venv/bin/activate         # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-pytest                            # 119 offline tests pass, 1 Docker test is skipped
+pytest                            # all offline tests pass, the Docker test is skipped
 ```
+
+`main` runs everything below. To run the exact code behind the results, use `git checkout v3-frozen` (paid runs
+refuse any other commit).
 
 Optional real-container test (downloads a 2.9 GB image, makes no LLM calls):
 
@@ -87,12 +89,24 @@ MABENCH_DOCKER=docker pytest tests/test_docker_integration.py
 ### 2. Try the demo at no cost
 
 ```bash
-python -m mabench.demo results/sample --sample
+python -m mabench.demo
 ```
 
-Open <http://127.0.0.1:8765>. This view replays scripted runs side by side and shows every tool call, handoff and
-token charge. To browse the real experiment runs instead, first do step 3 and then run
-`python -m mabench.demo results/final`.
+Open <http://127.0.0.1:8765>. The viewer needs only the Python standard library and works offline.
+
+- **Replay:** picks one of five showcase bugs from the test split (`demo/showcase.json`) and replays the recorded
+  runs of the single agent, the baseline team and the improved team side by side on a shared token clock: role
+  budgets, forced handoffs, edits, test runs, the final patch and the official SWE-bench verdict. Every number on
+  the page is read from the trace, result and verdict files in `demo/runs`; nothing is hard-coded.
+- **Run live:** runs the real framework again on a harder bug (django-11532, gold fix in 5 files) inside its
+  official Docker image, one thread per system. Every search, edit and test command runs now; only the model is
+  replaced by the replies it gave in the recorded run (`mabench/replay.py`), so there are no model calls and no cost.
+  It needs `pip install -e ".[eval]"`, Docker and the issue's image; `--live-sample` uses a tiny scripted bug instead.
+- **Check this patch with the official tests now:** runs the official SWE-bench harness on a recorded patch
+  (about 30 seconds for django-11532 on an M-series Mac) and reproduces the recorded verdict.
+- `python -m mabench.demo results/final` shows every run of the merged experiment (after step 3).
+- Keys: <kbd>Space</kbd> play or pause, <kbd>R</kbd> replay, <kbd>E</kbd> jump to the result. The 4-minute demo
+  script is in `docs/demo_script.md`.
 
 ### 3. Reproduce every table and figure from the archived results (no cost, no Docker)
 
@@ -112,6 +126,13 @@ python -m mabench.diagnose results/final    # per-run mechanism metrics and fail
 `mabench.merge` refuses runs from different commits or prompt versions, and duplicate runs. It should print
 `315 runs from 3 folders, commit 852b4fc..., spend $199.46`. The outputs are in `results/final/analysis/`.
 `results/` is git-ignored. On Windows, `tar` is built in; run the loop in Git Bash or WSL.
+
+### 3b. Explore the results in the notebook (no cost)
+
+After step 3, open `notebooks/results_analysis.ipynb` (`pip install jupyter`, then `jupyter lab`). It rebuilds every
+table and number in the report from `results/final`: resolved counts, the six pre-registered tests, failure labels,
+process metrics (latency, tool calls, repeated reads, lost hypotheses), the ablation, cost per resolved issue and the
+two case studies. A copy with outputs is committed, so it can also be read on GitHub without running it.
 
 ### 4. Get the dataset (only for new runs)
 
@@ -162,7 +183,7 @@ holds across restarts. A run costs about $0.55 at 400k and $0.80 at 800k.
 Resolved rates are compared on the same issues with exact McNemar tests, and token use with Wilcoxon signed-rank
 tests. The six pre-registered primary tests are Holm-corrected (`docs/analysis_plan.md`).
 
-## Repository layout (at `v3-frozen`)
+## Repository layout
 
 | Path | Purpose |
 |---|---|
@@ -172,7 +193,9 @@ tests. The six pre-registered primary tests are Holm-corrected (`docs/analysis_p
 | `mabench/dataset.py`, `run.py`, `evaluate.py` | Issue selection, runner (with `--shard`), official scoring |
 | `mabench/diagnose.py`, `analysis.py` | Mechanism metrics, failure labels, statistics, figures |
 | `mabench/merge.py`, `progress.py`, `provenance.py` | Merging machines' results, progress, commit/prompt records |
-| `mabench/demo.py` | Side-by-side live and replay viewer |
+| `mabench/demo.py`, `demo.html`, `replay.py` | Side-by-side replay and live viewer; `demo/` holds its bundled runs |
+| `notebooks/results_analysis.ipynb` | Analysis notebook: every table and number in the report |
+| `paper/` | Final report (LaTeX source, figures, PDF) |
 | `scripts/run_phase.sh` | Runs one test-split phase on given shards |
 | `reports/diagnose*/` | Development-split diagnosis summaries |
 | `docs/` | Experiment log, diagnosis, analysis plan, run plan, cloud setup, related work |

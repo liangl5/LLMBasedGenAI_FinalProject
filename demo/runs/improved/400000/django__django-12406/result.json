@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-12406",
+  "system": "improved",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/db/models/fields/related.py b/django/db/models/fields/related.py\nindex f269d9e17f..19cb734a76 100644\n--- a/django/db/models/fields/related.py\n+++ b/django/db/models/fields/related.py\n@@ -975,6 +975,12 @@ class ForeignKey(ForeignObject):\n             raise ValueError(\"Cannot create form field for %r yet, because \"\n                              \"its related model %r has not been loaded yet\" %\n                              (self.name, self.remote_field.model))\n+        if not self.blank:\n+            widget = kwargs.get('widget')\n+            if isinstance(widget, type) and issubclass(widget, forms.RadioSelect):\n+                kwargs.setdefault('empty_label', None)\n+            elif isinstance(widget, forms.RadioSelect):\n+                kwargs.setdefault('empty_label', None)\n         return super().formfield(**{\n             'form_class': forms.ModelChoiceField,\n             'queryset': self.remote_field.model._default_manager.using(using),\n",
+  "tokens": 361178,
+  "input_tokens": 343183,
+  "output_tokens": 17995,
+  "cached_tokens": 23848,
+  "by_role": {
+    "architect": 156016,
+    "coder": 149646,
+    "tester": 55516
+  },
+  "llm_calls": 48,
+  "max_steps": 80,
+  "tool_calls": 46,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 269.189,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-03T03:31:20+00:00",
+  "category": "multi"
+}

@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-11400",
+  "system": "improved",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/contrib/admin/filters.py b/django/contrib/admin/filters.py\nindex d65e01d5e2..29a9435495 100644\n--- a/django/contrib/admin/filters.py\n+++ b/django/contrib/admin/filters.py\n@@ -198,7 +198,7 @@ class RelatedFieldListFilter(FieldListFilter):\n         related_admin = model_admin.admin_site._registry.get(field.remote_field.model)\n         if related_admin is not None:\n             ordering = related_admin.get_ordering(request)\n-        return field.get_choices(include_blank=False, ordering=ordering)\n+        return field.get_choices(include_blank=False, ordering=ordering or field.remote_field.model._meta.ordering)\n \n     def choices(self, changelist):\n         yield {\n@@ -419,4 +419,12 @@ FieldListFilter.register(lambda f: True, AllValuesFieldListFilter)\n class RelatedOnlyFieldListFilter(RelatedFieldListFilter):\n     def field_choices(self, field, request, model_admin):\n         pk_qs = model_admin.get_queryset(request).distinct().values_list('%s__pk' % self.field_path, flat=True)\n-        return field.get_choices(include_blank=False, limit_choices_to={'pk__in': pk_qs})\n+        ordering = ()\n+        related_admin = model_admin.admin_site._registry.get(field.remote_field.model)\n+        if related_admin is not None:\n+            ordering = related_admin.get_ordering(request)\n+        return field.get_choices(\n+            include_blank=False,\n+            limit_choices_to={'pk__in': pk_qs},\n+            ordering=ordering or field.remote_field.model._meta.ordering,\n+        )\n",
+  "tokens": 400778,
+  "input_tokens": 368577,
+  "output_tokens": 32201,
+  "cached_tokens": 31467,
+  "by_role": {
+    "architect": 158174,
+    "coder": 186277,
+    "tester": 56327
+  },
+  "llm_calls": 50,
+  "max_steps": 80,
+  "tool_calls": 46,
+  "fix_loops": 1,
+  "rediagnoses": 0,
+  "latency_s": 335.162,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-03T03:07:39+00:00",
+  "category": "multi"
+}

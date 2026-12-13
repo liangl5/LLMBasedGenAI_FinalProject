@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-14170",
+  "system": "improved",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/db/models/functions/datetime.py b/django/db/models/functions/datetime.py\nindex 90e6f41be0..3e140bfa84 100644\n--- a/django/db/models/functions/datetime.py\n+++ b/django/db/models/functions/datetime.py\n@@ -164,11 +164,6 @@ ExtractYear.register_lookup(YearGte)\n ExtractYear.register_lookup(YearLt)\n ExtractYear.register_lookup(YearLte)\n \n-ExtractIsoYear.register_lookup(YearExact)\n-ExtractIsoYear.register_lookup(YearGt)\n-ExtractIsoYear.register_lookup(YearGte)\n-ExtractIsoYear.register_lookup(YearLt)\n-ExtractIsoYear.register_lookup(YearLte)\n \n \n class Now(Func):\n",
+  "tokens": 467805,
+  "input_tokens": 450013,
+  "output_tokens": 17792,
+  "cached_tokens": 80803,
+  "by_role": {
+    "architect": 253322,
+    "coder": 107567,
+    "tester": 106916
+  },
+  "llm_calls": 62,
+  "max_steps": 160,
+  "tool_calls": 59,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 788.301,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-03T06:10:24+00:00",
+  "category": "multi"
+}

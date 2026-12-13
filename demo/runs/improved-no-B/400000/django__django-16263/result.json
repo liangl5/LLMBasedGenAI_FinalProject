@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-16263",
+  "system": "improved-no-B",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\nindex 9735ce10c8..173890bcff 100644\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -550,9 +550,13 @@ class Query(BaseExpression):\n         Perform a COUNT() query using the current filter constraints.\n         \"\"\"\n         obj = self.clone()\n+        obj.clear_unused_annotations()\n         obj.add_annotation(Count(\"*\"), alias=\"__count\", is_summary=True)\n         return obj.get_aggregation(using, [\"__count\"])[\"__count\"]\n \n+    def clear_unused_annotations(self):\n+        pass\n+\n     def has_filters(self):\n         return self.where\n \n",
+  "tokens": 398289,
+  "input_tokens": 381348,
+  "output_tokens": 16941,
+  "cached_tokens": 62184,
+  "by_role": {
+    "architect": 152155,
+    "coder": 204707,
+    "tester": 41427
+  },
+  "llm_calls": 56,
+  "max_steps": 80,
+  "tool_calls": 54,
+  "fix_loops": 1,
+  "rediagnoses": 0,
+  "latency_s": 319.32,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "e7dcc7a6",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": false,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T04:58:32+00:00",
+  "category": "multi"
+}

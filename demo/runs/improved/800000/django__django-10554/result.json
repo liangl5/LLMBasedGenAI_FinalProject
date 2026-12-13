@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-10554",
+  "system": "improved",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/db/models/query.py b/django/db/models/query.py\nindex 1544beb613..4ec830cdfd 100644\n--- a/django/db/models/query.py\n+++ b/django/db/models/query.py\n@@ -927,6 +927,7 @@ class QuerySet:\n \n     def _combinator_query(self, combinator, *other_qs, all=False):\n         # Clone the query to inherit the select list and everything\n+\n         clone = self._chain()\n         # Clear limits and ordering so they can be reapplied\n         clone.query.clear_ordering(True)\ndiff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\nindex 08d7faf194..d516148002 100644\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -328,6 +328,8 @@ class Query(BaseExpression):\n             obj.subq_aliases = self.subq_aliases.copy()\n         obj.used_aliases = self.used_aliases.copy()\n         obj._filtered_relations = self._filtered_relations.copy()\n+        if self.combined_queries:\n+            obj.combined_queries = tuple(query.clone() for query in self.combined_queries)\n         # Clear the cached_property\n         try:\n             del obj.base_table\n",
+  "tokens": 800037,
+  "input_tokens": 767938,
+  "output_tokens": 32099,
+  "cached_tokens": 240998,
+  "by_role": {
+    "architect": 302260,
+    "coder": 377369,
+    "tester": 120408
+  },
+  "llm_calls": 80,
+  "max_steps": 160,
+  "tool_calls": 78,
+  "fix_loops": 2,
+  "rediagnoses": 1,
+  "latency_s": 521.778,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-04T06:18:02+00:00",
+  "category": "multi"
+}

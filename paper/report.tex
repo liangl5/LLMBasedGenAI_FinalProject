@@ -1,24 +1,22 @@
-\documentclass[11pt]{article}
-\usepackage[margin=1in]{geometry}
+\documentclass[conference]{IEEEtran}
 \usepackage[T1]{fontenc}
-\usepackage{lmodern}
 \usepackage{microtype}
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{amsmath}
 \usepackage{xcolor}
 \usepackage{enumitem}
-\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
 \usepackage[hidelinks]{hyperref}
 \setlist{itemsep=2pt,topsep=4pt}
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 \newcommand{\sys}[1]{\texttt{#1}}
 
-\title{Diagnosing and Improving Multi-Agent Coding Teams\\Under a Fixed Token Budget}
-\author{Zhenjie Zhu (zz3558) \and Haotian Lei (hl3945) \and Luke Liang (ll3945)\\[4pt]
-\small COMSE6998-007 LLM-Based Generative AI, Final Project Report, Columbia University\\
-\small Code and data: \url{https://github.com/liangl5/LLMBasedGenAI_FinalProject}}
-\date{December 2026}
+\title{Diagnosing and Improving Multi-Agent Coding Teams Under a Fixed Token Budget}
+\author{\IEEEauthorblockN{Zhenjie Zhu (zz3558) \qquad Haotian Lei (hl3945) \qquad Luke Liang (ll3945)}
+\IEEEauthorblockA{COMSE6998-007 LLM-Based Generative AI, Final Project Report, Columbia University\\
+Code and data: \url{https://github.com/liangl5/LLMBasedGenAI_FinalProject}}}
 
 \begin{document}
 \maketitle
@@ -40,6 +38,10 @@ hard for every system. An ablation shows the case file changes the Coder's behav
 Tester does not help. Cost per resolved issue is \$1.16 for the improved team, \$1.15 for the single agent and
 \$1.44 for the baseline team.
 \end{abstract}
+
+\begin{IEEEkeywords}
+multi-agent systems, LLM coding agents, token budget, SWE-bench, coordination, self-verification
+\end{IEEEkeywords}
 
 \section{Introduction}
 LLM-based coding agents are now evaluated on real repository issues, most commonly SWE-bench and its human-validated
@@ -120,7 +122,38 @@ fail-to-pass and pass-to-pass tests.
 All systems use the same model (Gemini 3.8 Flash on Vertex AI, temperature 0, at most 4,096 output tokens per call),
 the same five tools (\texttt{read\_file}, \texttt{search}, \texttt{edit\_file}, \texttt{run\_command},
 \texttt{finish}), the same observation masking (only the last three tool outputs stay in full), and the same step limit
-(80 LLM calls per 400k tokens). The teams are LangGraph state machines.
+(80 LLM calls per 400k tokens). The teams are LangGraph~\cite{langgraph} state machines (Fig.~\ref{fig:arch}).
+We reuse existing components for everything outside the coordination question: the official SWE-bench Docker images
+and evaluation harness~\cite{swebench}, LangGraph for the role graph and Gemini~\cite{gemini} through Vertex AI as the
+model. The budget ledger, the role prompts, the three coordination mechanisms, the diagnosis rules and the analysis
+pipeline are our own.
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[font=\small, >=Stealth,
+  role/.style={draw, rounded corners=2pt, fill=blue!8, minimum width=1.7cm, minimum height=0.8cm, align=center},
+  side/.style={draw, dashed, rounded corners=2pt, fill=gray!8, align=center, inner sep=3pt, text width=9.2cm},
+  lab/.style={font=\footnotesize, align=center}]
+\node[role] (arch) {Architect\\[-1pt]\footnotesize localise};
+\node[role, right=1.2cm of arch] (cod) {Coder\\[-1pt]\footnotesize edit source};
+\node[role, right=1.2cm of cod] (tes) {Tester\\[-1pt]\footnotesize run tests};
+\node[above=0.45cm of arch, lab] (iss) {issue text};
+\node[above=0.45cm of tes, lab] (pat) {patch $\to$ SWE-bench harness};
+\draw[->] (iss) -- (arch);
+\draw[->] (tes) -- (pat);
+\draw[->] (arch) -- node[above, lab]{handoff} (cod);
+\draw[->] ([yshift=4pt]cod.east) -- ([yshift=4pt]tes.west);
+\draw[->] ([yshift=-4pt]tes.west) -- node[below, lab]{fail} ([yshift=-4pt]cod.east);
+\draw[->, densely dotted, thick] (tes.south) to[out=-150, in=-30] node[below, lab]{B: after 2 failed rounds, back to Architect} (arch.south);
+\node[side, below=1.75cm of cod] (case) {A: case file (root cause, files read, fix attempts), code anchors, edit lock};
+\node[side, below=0.15cm of case] (ledger) {One shared token ledger for every prompt, handoff and retry; role shares 35\,/\,35\,/\,30\,\%};
+\end{tikzpicture}}
+\caption{The team systems. The baseline has only the solid arrows and free-form handoffs. The improved team adds
+enforced per-role budget shares, the case file with code anchors and edit lock (A), and verified tests with
+escalation (B). The single agent is one tool loop charged to the same ledger.}
+\label{fig:arch}
+\end{figure}
 \begin{itemize}
 \item \sys{single}: one agent in a tool loop with context compaction.
 \item \sys{baseline}: Architect$\to$Coder$\to$Tester with free-form handoffs. Only the Coder may edit source files; the
@@ -171,6 +204,7 @@ issue and budget.
 \centering\small
 \caption{Development-split milestones (14 issues, 400k tokens unless noted). Each step changed one thing.}
 \label{tab:dev}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}llcc@{}}
 \toprule
 Run & System and change & Resolved & Coder started \\
@@ -184,7 +218,7 @@ pilot6 & + edit lock & 8 & 14/14 \\
 pilot7 & + Tester verdict lock & 8 & 14/14 \\
 pilot8 & no-op edits refused (7 multi-file issues) & 2/7 & 7/7 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \subsection{Test-split execution}
@@ -208,13 +242,13 @@ of the 11 unresolved baseline runs the Architect used the entire budget and neve
 scale: at 400k the Architect consumes about 87\% of the baseline team's tokens (Figure~\ref{fig:tokens}), and 28 of the
 33 unresolved baseline runs are labelled \emph{Architect used the budget} (Table~\ref{tab:failures}).
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=0.92\linewidth]{figures/tokens_by_role.png}
+\includegraphics[width=0.7\textwidth]{figures/tokens_by_role.png}
 \caption{Mean tokens per issue by role. The baseline Architect consumes most of the budget; enforced shares spread
 tokens across the improved team's roles.}
 \label{fig:tokens}
-\end{figure}
+\end{figure*}
 
 \subsection{RQ3: main comparison}
 Table~\ref{tab:main} reports resolved counts. At 400k on all 50 issues, the improved team resolves 24 (48\%), the
@@ -222,7 +256,7 @@ single agent 21 (42\%) and the baseline team 17 (34\%). At 800k on the 30 paired
 and 12. Issue by issue, the improved team solves 7 issues the baseline misses and the baseline solves none that the
 improved team misses at 400k (4--0 at 800k).
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering\small
 \caption{Resolved issues on the test split.}
 \label{tab:main}
@@ -235,20 +269,20 @@ improved team misses at 400k (4--0 at 800k).
 \sys{improved} & \textbf{24 (48\%)} & \textbf{15} & \textbf{9} & \textbf{16 (53\%)} \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 \paragraph{By category.} The gain comes from single-file bugs: 15 of 25 for the improved team, against 13 for the
 single agent and 9 for the baseline (improved vs baseline 6--0 issue by issue). On multi-file bugs the three systems
 are close (9, 8, 8). Figure~\ref{fig:rate} shows both categories at both budgets; note that at 800k the single-file
 points rest on few runs because phase 4 stopped at the credit cap.
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=0.92\linewidth]{figures/resolved_rate.png}
+\includegraphics[width=0.62\textwidth]{figures/resolved_rate.png}
 \caption{Resolved rate by bug category and budget. 800k single-file points use only the runs completed before the
 credit cap (single 22, baseline 12, improved 7).}
 \label{fig:rate}
-\end{figure}
+\end{figure*}
 
 \paragraph{Statistical tests.} Table~\ref{tab:stats} lists the six pre-registered tests. Token savings are significant
 at both budgets after correction. The resolved-rate gain over the baseline at 400k (7--0) has $p=0.016$ but
@@ -257,7 +291,7 @@ differences from the single agent are small and not significant. Our supported c
 never lost an issue to the baseline and used fewer tokens; the resolved-rate gain is consistent across budgets and
 categories but needs more issues to confirm.
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering\small
 \caption{Pre-registered primary tests. Exact McNemar for resolved, Wilcoxon signed-rank for tokens; Holm over six.}
 \label{tab:stats}
@@ -273,6 +307,32 @@ Budget & Comparison & $n$ & Result & Discordant & $p$ & $p_{\text{Holm}}$ \\
 800k & improved vs baseline, tokens   & 30 & median 664k vs 800k & -- & $<$0.001 & \textbf{0.004} \\
 \bottomrule
 \end{tabular}
+\end{table*}
+
+\paragraph{Process metrics.} The proposal also promised latency, tool calls and measures of context bloat and handoff
+loss. Table~\ref{tab:process} gives them at 400k. The improved team is slower per run (285\,s vs 233\,s for the
+baseline), likely because its Coder and Tester now run on every issue and execute tests. Its handoff messages are about twice as
+long, and it re-reads files across roles more often (2.5 vs 1.0 repeats per run), the price of starting each role in a
+fresh context. No run in any system lost a stated root-cause hypothesis, so handoff
+loss in the narrow sense we planned to measure did not occur; the dominant loss was a handoff that never happened.
+
+\begin{table}[t]
+\centering\small
+\caption{Process metrics at 400k, mean per run over all 50 issues.}
+\label{tab:process}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & \sys{single} & \sys{baseline} & \sys{improved} \\
+\midrule
+Latency (s)               & 220   & 233   & 285 \\
+Tool calls                & 38.0  & 46.8  & 48.4 \\
+Max context (k chars)     & 25.5  & 21.0  & 25.2 \\
+Repeated file reads       & 1.5   & 1.6   & 3.3 \\
+Cross-role repeats        & --    & 1.0   & 2.5 \\
+Handoff length (chars)    & --    & 1,156 & 2,247 \\
+Root-cause hypothesis lost & 0    & 0     & 0 \\
+\bottomrule
+\end{tabular}
 \end{table}
 
 \subsection{RQ2: mechanisms and ablations}
@@ -285,6 +345,7 @@ or wrong fixes, so it reaches the code but often does not finish the fix. The si
 \centering\small
 \caption{Primary failure label of unresolved runs at 400k (rule-based, from traces, patches and test reports).}
 \label{tab:failures}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lccccc@{}}
 \toprule
 Failure & \sys{baseline} & \sys{improved} & \sys{single} & \sys{no-A}$^\dagger$ & \sys{no-B}$^\dagger$ \\
@@ -298,7 +359,7 @@ Regression                & 0  & 1  & 0  & 0  & 0 \\
 \midrule
 Unresolved                & 33 & 26 & 29 & 17 & 14 \\
 \bottomrule
-\end{tabular}\\[2pt]
+\end{tabular}}\\[2pt]
 {\footnotesize $^\dagger$Ablations were run on the 25 multi-file issues only.}
 \end{table}
 
@@ -309,7 +370,7 @@ large effect on process: the share of runs whose final patch makes a real source
 and 8\% without it. With the same model writing and checking the fix, and only the repository's existing tests
 available, B's evidence requirement is easy to satisfy with tests that do not cover the bug.
 
-\subsection{Cost}
+\subsection{Cost}\label{sec:cost}
 At 400k the improved team uses about 10\% fewer tokens than the baseline, but tokens are not dollars. Its prompt-cache
 hit share is much lower (about 14\% of input tokens, against 34--37\% for the other systems), likely because its
 roles start new contexts more often and its tasks change between turns, and cached input is billed at one tenth of the
@@ -370,31 +431,74 @@ Future work: generate a reproduction test from the issue before seeing the patch
 more repositories and models with repeated runs; and implement the proposal's stretch goal, an orchestrator that adds
 specialists on demand.
 
-\section{Response to TA Feedback}
-\todo{List each suggestion from the TA discussion (Oct 16--26) and how this report addresses it. The course requires
-this section; it counts toward the grade.}
+\section{Alignment with the Proposal and Response to TA Feedback}
+\paragraph{TA feedback.} \todo{Points raised in our proposal discussion with the TA (Oct 16--23) and how each was
+addressed. To be filled in by the team members who attended.}
+For the demo, the course staff advised that a live demo is optional and that an interactive artifact, even a static
+page, is welcome. We therefore built a replay viewer that plays the recorded runs of all three systems side by side on
+a shared token clock from the real traces, a live mode that re-executes a recorded run inside the issue's official
+Docker image with the model replaced by its recorded replies (no model calls), and a button that re-scores a recorded
+patch with the official harness. Every number in the viewer is read from the experiment files.
+
+\paragraph{Alignment with the October 26 proposal.} The project keeps the proposal's three research questions, task,
+systems and metrics (Table~\ref{tab:align}). Three changes were driven by the evidence or by the budget. First, the
+proposal planned to fix ``the two largest problems''; the diagnosis found one dominant failure (no handoff), so the
+improvements are budget shares plus two groups (A, B) that target the next failures and can each be ablated. Second,
+budget levels (400k, 800k) were set after the pilot, as planned, but the 800k level is incomplete because of the
+credit cap. Third, the noise check and the stretch-goal orchestrator were not done and are listed as future work.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Proposal plan and what was delivered.}
+\label{tab:align}
+\begin{tabular}{@{}p{0.43\columnwidth}p{0.49\columnwidth}@{}}
+\toprule
+Proposal & Delivered \\
+\midrule
+LangGraph systems in Docker, same model, tools, steps, budget & As planned; one shared ledger for all calls \\
+Django, SWE-bench Verified, 25--40 per category & 25 + 25 held-out, 7 + 7 development \\
+Decisions only on development issues & Frozen tag and pre-registered analysis before the test split \\
+Diagnose from logs, fix the largest losses & Rule-based diagnosis; shares, A and B \\
+Each change can be switched off & Ablations \sys{no-A}, \sys{no-B} \\
+Resolved rate, cost per resolved, latency, tool calls, paired tests & Tables~\ref{tab:main}, \ref{tab:stats}, \ref{tab:process}; Section~\ref{sec:cost} \\
+Context bloat and handoff loss & Table~\ref{tab:process} \\
+Side-by-side demo with recording & Replay and live viewer \\
+Stretch: adaptive orchestrator & Not done (future work) \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Reproducibility}
 All code, the issue manifest, the experiment log and the analysis plan are in the repository. The README gives a
 step-by-step tutorial; the cloud setup guide (\texttt{docs/gcp\_setup.md}) and the test-split run plan
 (\texttt{docs/test\_runs.md}) cover the rest. Each person's raw results are archived with a SHA-256 checksum on their \texttt{*/runs} branch. The figures and
 tables in this report are regenerated with:
-{\small\begin{verbatim}
-python -m mabench.merge results/final_zhenjie results/final_luke \
-    results/final_haotian --out results/final
+{\footnotesize\begin{verbatim}
+python -m mabench.merge results/final_zhenjie \
+  results/final_luke results/final_haotian \
+  --out results/final
 python -m mabench.analysis results/final
 python -m mabench.diagnose results/final
 \end{verbatim}}
-\noindent The test suite has 119 offline tests plus a Docker integration test.
+\noindent The notebook \texttt{notebooks/results\_analysis.ipynb} rebuilds every table and number in this report
+from the merged results, including the process metrics and dollar costs. The demo runs with
+\texttt{python -m mabench.demo}. The test suite has 131 offline tests (119 at \texttt{v3-frozen}) plus a Docker
+integration test.
 
-\paragraph{Team contributions.} \todo{One or two lines per member. For example: Haotian Lei: diagnosis, improvements
-and analysis pipeline; Luke Liang: original harness, cloud setup and shards 4--6 and 8; Zhenjie Zhu: shards 1--3 and 7,
-presentation. Please correct.}
+\paragraph{Team contributions.} \textbf{Haotian Lei:} baseline diagnosis, the three improvements and ablation
+systems, fairness fixes, merge, diagnosis and analysis tools, cloud setup guide, the demo viewer and live replay, test
+shards 9--10. \textbf{Luke Liang:} the original \textsc{mabench} harness, test shards 4--6 and 8 with the phase-2
+ablations, the first draft of this report and the README. \textbf{Zhenjie Zhu:} review of the frozen code before the
+test split (step cap, verified-pass loophole, run ordering), test shards 1--3 and 7, the analysis notebook, the
+presentation and speaker script, and the revision of this report.
 
 \begin{thebibliography}{99}\small
 \bibitem{swebench} C.~E. Jimenez, J.~Yang, A.~Wettig, S.~Yao, K.~Pei, O.~Press, K.~Narasimhan.
 SWE-bench: Can language models resolve real-world GitHub issues? \emph{ICLR}, 2024.
 \bibitem{verified} OpenAI. Introducing SWE-bench Verified. 2024.
+\bibitem{langgraph} LangChain. LangGraph: a library for building stateful, multi-actor applications with LLMs.
+\url{https://github.com/langchain-ai/langgraph}.
+\bibitem{gemini} Google. Gemini models on Vertex AI. \url{https://cloud.google.com/vertex-ai}.
 \bibitem{kim2025} Kim et al. Towards a science of scaling agent systems. arXiv:2512.08296, 2025.
 \bibitem{tran2026} Tran and Kiela. Single-agent LLMs outperform multi-agent systems on multi-hop reasoning under equal
 thinking token budgets. arXiv:2604.02460, 2026.

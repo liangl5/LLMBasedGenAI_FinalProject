@@ -1,0 +1,36 @@
+{
+  "instance_id": "django__django-16136",
+  "system": "single",
+  "budget": 400000,
+  "model": "gemini-3.8-flash",
+  "stop": "finished",
+  "patch": "diff --git a/django/views/generic/base.py b/django/views/generic/base.py\nindex db1842e3e5..3a3afb0c73 100644\n--- a/django/views/generic/base.py\n+++ b/django/views/generic/base.py\n@@ -148,7 +148,16 @@ class View:\n             request.path,\n             extra={\"status_code\": 405, \"request\": request},\n         )\n-        return HttpResponseNotAllowed(self._allowed_methods())\n+        response = HttpResponseNotAllowed(self._allowed_methods())\n+\n+        if self.view_is_async:\n+\n+            async def func():\n+                return response\n+\n+            return func()\n+        else:\n+            return response\n \n     def options(self, request, *args, **kwargs):\n         \"\"\"Handle responding to requests for the OPTIONS HTTP verb.\"\"\"\n",
+  "tokens": 376604,
+  "input_tokens": 364089,
+  "output_tokens": 12515,
+  "cached_tokens": 162525,
+  "by_role": {
+    "single": 376604
+  },
+  "llm_calls": 35,
+  "max_steps": 80,
+  "tool_calls": 34,
+  "fix_loops": 0,
+  "rediagnoses": 0,
+  "latency_s": 169.923,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ae749257",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": false,
+    "escalate": false,
+    "role_budget": false,
+    "code_anchors": false,
+    "edit_checkpoint": false
+  },
+  "started_at": "2026-12-04T03:09:10+00:00",
+  "category": "single"
+}

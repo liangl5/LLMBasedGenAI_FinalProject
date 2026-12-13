@@ -1,0 +1,38 @@
+{
+  "instance_id": "django__django-17084",
+  "system": "improved",
+  "budget": 800000,
+  "model": "gemini-3.8-flash",
+  "stop": "token_budget",
+  "patch": "diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\nindex 13a6809dd8..9b5f3e3088 100644\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -417,6 +417,7 @@ class Query(BaseExpression):\n             self.append_annotation_mask([alias])\n             refs_subquery |= any(\n                 getattr(self.annotations[ref], \"subquery\", False)\n+                or getattr(self.annotations[ref], \"contains_over_clause\", False)\n                 for ref in aggregate.get_refs()\n             )\n             aggregate = aggregate.replace_expressions(replacements)\n@@ -432,6 +433,7 @@ class Query(BaseExpression):\n         has_existing_aggregation = (\n             any(\n                 getattr(annotation, \"contains_aggregate\", True)\n+                or getattr(annotation, \"contains_over_clause\", True)\n                 for annotation in self.annotations.values()\n             )\n             or having\n",
+  "tokens": 796716,
+  "input_tokens": 760353,
+  "output_tokens": 36363,
+  "cached_tokens": 209975,
+  "by_role": {
+    "architect": 304971,
+    "coder": 357837,
+    "tester": 133908
+  },
+  "llm_calls": 87,
+  "max_steps": 160,
+  "tool_calls": 84,
+  "fix_loops": 2,
+  "rediagnoses": 1,
+  "latency_s": 1068.264,
+  "git_commit": "852b4fc3b7212315e3c2107df6713c61174b3d0f",
+  "git_dirty": false,
+  "prompt_version": "ce67a8c8",
+  "flags": {
+    "structured_handoff": false,
+    "shared_record": false,
+    "fix_loop_limit": false,
+    "case_file": true,
+    "escalate": true,
+    "role_budget": true,
+    "code_anchors": true,
+    "edit_checkpoint": true
+  },
+  "started_at": "2026-12-03T06:47:35+00:00",
+  "category": "single"
+}
