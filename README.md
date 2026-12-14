@@ -54,12 +54,12 @@ All systems share the model, tools, step limit (80 LLM calls per 400k tokens) an
 | Branch | What it holds |
 |---|---|
 | `main` | Everything in one place: the final code (the frozen experiment code plus the demo added after the freeze), the final report (`paper/`), the analysis notebook (`notebooks/`), the demo bundle (`demo/`) and all documentation. The systems on `main` are identical to tag `v3-frozen`; only the demo files (`mabench/demo.py`, `demo.html`, `replay.py`, a `delay` option in `FakeLLM`) changed after the freeze. |
-| `hl3945/improvements` | Development history (Haotian), merged into `main`: diagnosis, the three improvements, ablation systems, fairness fixes, analysis and merge tools. It also has the full documentation: `docs/experiment_log.md` (every decision and its cost), `docs/diagnosis.md`, `docs/analysis_plan.md`, `docs/test_runs.md`, `docs/gcp_setup.md`, `docs/related_work.md`. Tag **`v3-frozen`** (commit `852b4fc`) on this branch is the exact code behind every test result. |
+| `hl3945/improvements` | Development history (Haotian), merged into `main`: diagnosis, the three improvements, ablation systems, fairness fixes, analysis and merge tools. Its documentation is on `main` too: `docs/experiment_log.md` (every decision and its cost), `docs/diagnosis.md`, `docs/analysis_plan.md`, `docs/test_runs.md`, `docs/gcp_setup.md`, `docs/related_work.md`. Tag **`v3-frozen`** (commit `852b4fc`) on this branch is the exact code behind every test result. |
 | `zz3558/runs` | Zhenjie's test-split results: shards 1 2 3 7, 145 runs (137 finished, 8 lost to API rate limits), $86.47. `runs/zhenjie/final_zhenjie.tgz` with its SHA-256. |
 | `ll3945/runs` | Luke's test-split results: shards 4 5 6 8, plus the phase 2 ablations for shards 9 and 10; 136 runs, $86.47. `runs/luke/final_luke.tgz` with its SHA-256. |
 | `hl3945/runs` | Haotian's test-split results: shards 9 10, 42 runs, $26.52. `runs/haotian/final_haotian.tgz` with its SHA-256. |
 
-Each `*/runs` branch is `v3-frozen` plus one commit that adds the archived results. Together they hold all 315 runs.
+Each `*/runs` branch is `v3-frozen` plus one commit that adds the archived results. Together they hold all 315 runs, and all three are merged into `main`, so `runs/` on `main` has every archive.
 
 ## Step-by-step tutorial
 
@@ -111,9 +111,8 @@ Open <http://127.0.0.1:8765>. The viewer needs only the Python standard library 
 ### 3. Reproduce every table and figure from the archived results (no cost, no Docker)
 
 ```bash
-git checkout origin/zz3558/runs -- runs/zhenjie
-git checkout origin/ll3945/runs -- runs/luke
-git checkout origin/hl3945/runs -- runs/haotian
+# The three archives are already in runs/ on main.
+mkdir -p results
 for n in zhenjie luke haotian; do
   sha256sum -c <(sed "s#  #  runs/$n/#" runs/$n/final_$n.tgz.sha256)   # verify the archive
   mkdir -p tmp_$n && tar xzf runs/$n/final_$n.tgz -C tmp_$n && mv tmp_$n/final results/final_$n && rmdir tmp_$n
