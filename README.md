@@ -182,6 +182,51 @@ holds across restarts. A run costs about $0.55 at 400k and $0.80 at 800k.
 Resolved rates are compared on the same issues with exact McNemar tests, and token use with Wilcoxon signed-rank
 tests. The six pre-registered primary tests are Holm-corrected (`docs/analysis_plan.md`).
 
+## Engineering notes
+
+### Error handling
+
+- **API errors:** Vertex calls retry HTTP 429 and 5xx errors and dropped connections up to 6 times with exponential
+  backoff, and refresh an expired token once (`mabench/llm.py`).
+- **One failure never stops a batch:** if a run fails, its error is written to `error.json` and the other runs go on.
+  Rerunning the same command retries only the failed runs (`mabench/run.py`).
+- **Crash-safe results:** `result.json` is written atomically, so a crash cannot leave a half-written result that
+  looks finished.
+- **Spending:** every LLM call is logged to `spend.jsonl`, and the dollar cap counts past spending across restarts.
+  Before a run starts, its worst-case cost is reserved, so parallel runs cannot overshoot the cap
+  (`mabench/budget.py`). Paid calls are locked unless the credit, the GCP project and a clean checkout are confirmed.
+- **Agent sandbox:** every command has a timeout (300 s), tool outputs are cut to 6,000 characters, and the
+  agents' own test scripts go to a scratch folder that is never part of the patch (`mabench/sandbox.py`, `tools.py`).
+- **Merging results:** `mabench.merge` refuses runs from different commits or prompt versions, duplicate runs,
+  unscored folders and dirty checkouts.
+
+### Performance and cost
+
+- **Parallel runs:** `--workers N` runs issues in parallel threads, and `--shard` splits the test set across
+  machines. Finished runs are skipped on a rerun, so nothing is paid twice.
+- **Smaller prompts:** only the last 3 tool outputs stay in full (older ones become a one-line note), and long
+  histories are compacted (`mabench/agent.py`). This keeps prompts short and the token count low for every system.
+- **Prompt caching:** cached input tokens are recorded per call and priced at their lower rate, so cost per issue is
+  measured exactly (Section "Cost" of the report).
+- **Result:** the improved team needs a median of 364k tokens per issue against 402k for the baseline team (p < 0.001),
+  and $1.16 per resolved issue against $1.44.
+
+### Tests
+
+`pytest` runs 131 offline tests in about 15 seconds, with no API calls and no Docker.
+
+- **Unit tests:** budget ledger and role shares, handoffs, case file and code anchors, edit and verdict locks,
+  fairness rules (pinned prompt hashes, same tools and budget line for every system), cost control, merge checks,
+  dataset selection and statistics (`tests/test_*.py`).
+- **Integration tests:**
+  - every system runs end to end on a scripted bug with a fake model (`tests/test_systems.py`, `tests/test_pipeline.py`);
+  - the demo server is started and called over HTTP, and the official-check flow runs against a stand-in harness
+    (`tests/test_demo.py`);
+  - replaying a recorded run through the real framework reproduces the same events, tokens and patch
+    (`tests/test_demo.py`);
+  - a real SWE-bench Docker container is started and used (`tests/test_docker_integration.py`, opt-in with
+    `MABENCH_DOCKER=docker`).
+
 ## Repository layout
 
 | Path | Purpose |
