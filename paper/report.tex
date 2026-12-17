@@ -19,6 +19,7 @@
 Code and data: \url{https://github.com/liangl5/LLMBasedGenAI_FinalProject}\\
 Demo video: \url{https://drive.google.com/drive/folders/1VFH5vCJrHiWlxfJFJmZ19T0CDorfe2sl}}}
 
+\usepackage{needspace}
 \begin{document}
 \maketitle
 
@@ -34,7 +35,7 @@ this. We add (1) enforced per-role budget shares, (2) a shared case file with co
 Coder, and (3) evidence-based test acceptance with escalation. On 50 held-out issues at 400k tokens, the improved team
 resolves 24 issues, against 21 for a single agent and 17 for the baseline team; it solves 7 issues the baseline misses
 and loses none (exact McNemar $p=0.016$, $p=0.063$ after the pre-registered Holm correction) and uses significantly
-fewer tokens (median 364k vs 402k, Holm $p<0.001$). The gain is concentrated on single-file bugs; multi-file bugs remain
+fewer tokens (median 364k vs 402k, Holm $p<0.001$). At 400k the gain is concentrated on single-file bugs; multi-file bugs remain
 hard for every system. An ablation shows the case file changes the Coder's behaviour, while self-verification by the
 Tester does not help. Cost per resolved issue is \$1.16 for the improved team, \$1.15 for the single agent and
 \$1.44 for the baseline team.
@@ -66,7 +67,7 @@ compare on resolved rate and cost?
 Our proposal hypothesised that a single agent would be stronger at low budgets and on single-file bugs, and that teams
 would become competitive on multi-file bugs at larger budgets.
 
-\paragraph{Contributions.}
+\paragraph{Contributions}
 \begin{enumerate}
 \item An equal-budget harness for single-agent and role-based team systems on real Django issues, in which every
 LLM call, handoff message and retry is charged to one shared ledger, with full traces, provenance and a dollar guard.
@@ -74,12 +75,12 @@ LLM call, handoff message and retry is charged to one shared ledger, with full t
 and that a better prompt changes \emph{what} the Architect does but not \emph{whether} it stops.
 \item Framework-enforced coordination: per-role budget shares, a case file with code anchors and an edit lock, and
 evidence-based acceptance with escalation. We found no prior work that enforces token shares per role.
-\item A frozen, pre-registered evaluation on 50 held-out issues (315 runs, \$199) with paired tests, ablations,
+\item A frozen, pre-registered evaluation on 50 held-out issues (315 completed runs, \$199) with paired tests, ablations,
 failure labels and cost analysis, including a negative result for self-verification.
 \end{enumerate}
 
 \section{Related Work}
-\paragraph{Single vs.\ multi-agent at equal compute.} Kim et al.~\cite{kim2025} compare eight models and five agent
+\paragraph{Single vs.\ multi-agent at equal compute} Kim et al.~\cite{kim2025} compare eight models and five agent
 architectures under matched budgets on several benchmarks, including a 20-issue SWE-bench Verified subset, and report
 that every multi-agent architecture is slightly worse there, with tool-heavy tasks suffering most from coordination
 overhead. Tran and Kiela~\cite{tran2026} show that with thinking tokens normalised, single agents match or beat
@@ -90,18 +91,18 @@ multi-agent systems can beat a looped single agent on SWE-bench at much larger b
 finding on the baseline team agrees with this literature and is not claimed as new; our focus is the diagnosis and the
 framework-level fixes.
 
-\paragraph{Why multi-agent systems fail.} MAST~\cite{mast} annotates over 1,600 traces from seven frameworks and
+\paragraph{Why multi-agent systems fail} MAST~\cite{mast} annotates over 1,600 traces from seven frameworks and
 groups 14 failure modes into specification issues, inter-agent misalignment and task verification. Our observed
 failures map onto it: an Architect that never hands off and a Coder that does not act on the handoff are coordination
 failures, and our improvement B targets verification. MAST labels are human-annotated; ours are computed by fixed rules
 on objective evidence from traces, patches and test reports.
 
-\paragraph{Budget awareness.} Budget trackers improve single-agent SWE-bench performance at similar
+\paragraph{Budget awareness} Budget trackers improve single-agent SWE-bench performance at similar
 cost~\cite{budgettool}, and recent work asks whether agents can estimate or benefit from knowing their remaining
 budget~\cite{bagen,needbudget}. In our harness every system sees the same remaining-budget line, so budget
 \emph{awareness} is not a team-only advantage; our change is budget \emph{enforcement} per role.
 
-\paragraph{Limits of self-verification.} Patches that pass the available tests can still be wrong: Wang et
+\paragraph{Limits of self-verification} Patches that pass the available tests can still be wrong: Wang et
 al.~\cite{solvedcorrectly} find that a notable fraction of ``resolved'' SWE-bench patches fail the developers' full
 test suites, and weak tests also explain many suspicious fixes~\cite{swebenchplus}. LLMs often judge their own
 incorrect code as correct~\cite{selfverify}, and self-critique does not reliably catch errors in reasoning and
@@ -123,7 +124,8 @@ fail-to-pass and pass-to-pass tests.
 All systems use the same model (Gemini 3.8 Flash on Vertex AI, temperature 0, at most 4,096 output tokens per call),
 the same five tools (\texttt{read\_file}, \texttt{search}, \texttt{edit\_file}, \texttt{run\_command},
 \texttt{finish}), the same observation masking (only the last three tool outputs stay in full), and the same step limit
-(80 LLM calls per 400k tokens). The teams are LangGraph~\cite{langgraph} state machines (Fig.~\ref{fig:arch}).
+(80 LLM calls per 400k tokens). All systems, including the single
+agent, run on LangGraph~\cite{langgraph}; the teams are multi-role state machines (Fig.~\ref{fig:arch}).
 We reuse existing components for everything outside the coordination question: the official SWE-bench Docker images
 and evaluation harness~\cite{swebench}, LangGraph for the role graph and Gemini~\cite{gemini} through Vertex AI as the
 model. The budget ledger, the role prompts, the three coordination mechanisms, the diagnosis rules and the analysis
@@ -164,7 +166,7 @@ the Coder.
 \item \sys{improved-no-A} and \sys{improved-no-B}: ablations that drop one change group and keep the budget shares.
 \end{itemize}
 
-\paragraph{Fairness rules.} Every prompt, handoff and retry is charged to one ledger, and a run stops when the budget
+\paragraph{Fairness rules} Every prompt, handoff and retry is charged to one ledger, and a run stops when the budget
 or step limit is reached, keeping any partial patch. Fixes that remove shared defects were applied to all systems
 before any comparison: a Django test-runner hint, bytecode disabled in sandboxes, role-specific prompts without
 contradictions, the same budget line in every call, and the repository's \texttt{tests/} directory excluded from the
@@ -172,14 +174,14 @@ submitted patch. Prompt versions are hashed and pinned by unit tests so that cha
 the single or baseline prompts.
 
 \subsection{Improvements}\label{sec:improvements}
-\paragraph{1. Budget-aware handoff.} Each role turn may use
+\paragraph{1. Budget-aware handoff} Each role turn may use
 $\mathrm{share}(r)/(\mathrm{share}(r)+\sum_{r'\text{ later}}\mathrm{share}(r'))$ of the \emph{remaining} budget, with
 shares 0.35 (Architect), 0.35 (Coder) and 0.30 (Tester); unused tokens flow forward. At a fresh 400k budget the
 Architect may use 140k tokens. When a turn reaches its allowance the framework asks once for a wrap-up; if the next
 reply still does not finish, the framework ends the turn and hands off a summary of the agent's notes, files read and
 commands run. The shares were chosen from the three resolved development runs, not on the test split.
 
-\paragraph{2. Case file, code anchors and edit lock (A).} A framework-owned case file records the root cause (only
+\paragraph{2. Case file, code anchors and edit lock (A)} A framework-owned case file records the root cause (only
 the Architect may change it, and an empty reply never erases it), files inspected, and every fix attempt with the
 edited files and last test outputs, capped at 6,000 characters. The Architect may name up to three code anchors
 (file and line range, at most 60 lines each); if it names none, its last three source reads are used. Each later task
@@ -187,7 +189,7 @@ shows the anchored lines as they are in the repository at the start of that turn
 its allowance without a source edit, an \emph{edit lock} refuses searches, commands and reads outside the anchored and
 already-read files until the Coder makes a real edit; no-op edits are refused and do not lift the lock.
 
-\paragraph{3. Verified tests and escalation (B).} A Tester's \emph{pass} is accepted only if its last run of the
+\paragraph{3. Verified tests and escalation (B)} A Tester's \emph{pass} is accepted only if its last run of the
 relevant tests or of a scratch reproduction script exited 0. A round with an empty patch skips the Tester and counts as
 a failed round. After two failed rounds the team returns to the Architect for one re-diagnosis. After 60\% of a Tester
 turn, a verdict lock allows only test runs and \texttt{finish}.
@@ -223,14 +225,14 @@ pilot8 & no-op edits refused (7 multi-file issues) & 2/7 & 7/7 \\
 \end{table}
 
 \subsection{Test-split execution}
-The 315 test runs exceeded one course credit, so the 50 issues were split into ten round-robin shards (each with the
+The test runs (315 completed) exceeded one course credit, so the 50 issues were split into ten round-robin shards (each with the
 same single/multi mix) and run by the three team members on separate Google Cloud projects, each on an
 \texttt{e2-standard-8} VM, from the frozen tag. Because the total credit (about \$235) could not cover every
 combination, phases were run in a pre-set priority order: (1) the three main systems at 400k on all 50 issues;
 (2) both ablations at 400k on the 25 multi-file issues; (3) the main systems at 800k on multi-file issues; (4) the main
 systems at 800k on single-file issues until each person's cap. A merge tool combined the three result folders and
-refused mixed commits, mixed prompt versions, duplicate runs or unscored folders. All 315 runs come from commit
-\texttt{852b4fc} with the frozen prompt versions; total model spend was \$199.46. Eight runs at 800k failed with
+refused mixed commits, mixed prompt versions, duplicate runs or unscored folders. All 315 completed runs come from commit
+\texttt{852b4fc} with the frozen prompt versions; total model spend was \$199.46. Eight additional runs at 800k failed with
 Vertex rate-limit errors (HTTP 429) and were excluded as planned, leaving 30 paired issues at 800k (24 multi-file,
 6 single-file).
 
@@ -272,7 +274,7 @@ improved team misses at 400k (4--0 at 800k).
 \end{tabular}
 \end{table*}
 
-\paragraph{By category.} The gain comes from single-file bugs: 15 of 25 for the improved team, against 13 for the
+\paragraph{By category} At 400k the gain comes from single-file bugs: 15 of 25 for the improved team, against 13 for the
 single agent and 9 for the baseline (improved vs baseline 6--0 issue by issue). On multi-file bugs the three systems
 are close (9, 8, 8). Figure~\ref{fig:rate} shows both categories at both budgets; note that at 800k the single-file
 points rest on few runs because phase 4 stopped at the credit cap.
@@ -285,12 +287,13 @@ credit cap (single 22, baseline 12, improved 7).}
 \label{fig:rate}
 \end{figure*}
 
-\paragraph{Statistical tests.} Table~\ref{tab:stats} lists the six pre-registered tests. Token savings are significant
+\paragraph{Statistical tests} Table~\ref{tab:stats} lists the six pre-registered tests. Token savings are significant
 at both budgets after correction. The resolved-rate gain over the baseline at 400k (7--0) has $p=0.016$ but
 $p=0.063$ after the Holm correction, so it is not significant at the 0.05 level under our pre-registered plan. The
 differences from the single agent are small and not significant. Our supported claim is therefore: the improved team
-never lost an issue to the baseline and used fewer tokens; the resolved-rate gain is consistent across budgets and
-categories but needs more issues to confirm.
+never lost an issue to the baseline and used fewer tokens; the resolved-rate gain has the same direction
+at both budgets, but it comes from single-file bugs at 400k and from multi-file bugs at 800k, and needs more issues to
+confirm.
 
 \begin{table*}[t]
 \centering\small
@@ -310,9 +313,9 @@ Budget & Comparison & $n$ & Result & Discordant & $p$ & $p_{\text{Holm}}$ \\
 \end{tabular}
 \end{table*}
 
-\paragraph{Process metrics.} The proposal also promised latency, tool calls and measures of context bloat and handoff
+\paragraph{Process metrics} The proposal also promised latency, tool calls and measures of context bloat and handoff
 loss. Table~\ref{tab:process} gives them at 400k. The improved team is slower per run (285\,s vs 233\,s for the
-baseline), likely because its Coder and Tester now run on every issue and execute tests. Its handoff messages are about twice as
+baseline), likely because its Coder now runs on every issue and its Tester on 47 of 50 (baseline: 22 and 15). Its handoff messages are about twice as
 long, and it re-reads files across roles more often (2.5 vs 1.0 repeats per run), the price of starting each role in a
 fresh context. No run in any system lost a stated root-cause hypothesis, so handoff
 loss in the narrow sense we planned to measure did not occur; the dominant loss was a handoff that never happened.
@@ -337,7 +340,7 @@ Root-cause hypothesis lost & 0    & 0     & 0 \\
 \end{table}
 
 \subsection{RQ2: mechanisms and ablations}
-\paragraph{Where the failures move.} Table~\ref{tab:failures} shows the primary failure label of every unresolved run
+\paragraph{Where the failures move} Table~\ref{tab:failures} shows the primary failure label of every unresolved run
 at 400k. The improved team has no \emph{Architect used the budget} failures; its failures are now mostly incomplete
 or wrong fixes, so it reaches the code but often does not finish the fix. The single agent fails differently: in 22 of
 29 unresolved runs it never edits the source.
@@ -364,7 +367,7 @@ Unresolved                & 33 & 26 & 29 & 17 & 14 \\
 {\footnotesize $^\dagger$Ablations were run on the 25 multi-file issues only.}
 \end{table}
 
-\paragraph{Ablations (25 multi-file issues, 400k).} The improved team resolves 9, \sys{improved-no-A} 8 and
+\paragraph{Ablations (25 multi-file issues, 400k)} The improved team resolves 9, \sys{improved-no-A} 8 and
 \sys{improved-no-B} 11; none of these differences is significant (improved vs no-B 1--3, $p=0.63$). Removing A has a
 large effect on process: the share of runs whose final patch makes a real source edit falls from 92\% to 48\%, and
 \emph{no source edit} failures rise from 2 to 13. Removing B does not hurt: the Tester's false-pass rate is 16\% with B
@@ -381,7 +384,7 @@ resolved issue is \$1.16 for the improved team, \$1.15 for the single agent and 
 improved team is as cost-effective as one agent and cheaper per solved bug than the baseline team.
 
 \subsection{Case studies}
-\paragraph{Success: django-14122.} The bug: \texttt{Meta.ordering} fields were wrongly added to the
+\paragraph{Success: django-14122} The bug: \texttt{Meta.ordering} fields were wrongly added to the
 \texttt{GROUP BY} clause of aggregate queries. The baseline Architect made 46 tool calls, used 407k tokens and never
 handed off, so the patch was empty. In the improved team, the framework handed off at the Architect's 140k share, the
 lines it read in \texttt{compiler.py} became the Coder's anchors, the edit lock refused three further searches, and the
@@ -389,31 +392,30 @@ Coder made a one-line fix (\texttt{if not is\_ref and not self.\_meta\_ordering:
 ordering, aggregation and annotation suites, and the official harness confirmed the fix (362k tokens in total). The
 single agent also failed this issue.
 
-\paragraph{Failure: django-12406.} A multi-file bug about a blank option in \texttt{RadioSelect} for foreign keys.
+\paragraph{Failure: django-12406} A multi-file bug about a blank option in \texttt{RadioSelect} for foreign keys.
 The Coder fixed \texttt{ForeignKey.formfield} in \texttt{related.py}, but the reference fix also changes
 \texttt{forms/models.py}. The Tester ran 606 existing tests, all passed, and it reported the fix as verified; the
 official harness still failed 2 of 3 target tests. The existing tests do not cover the new behaviour, which is why B
 did not help.
 
 \section{Discussion}
-\paragraph{Framework, not prompt.} Twice in development, an instruction in the prompt changed little while an
+\paragraph{Framework, not prompt} Twice in development, an instruction in the prompt changed little while an
 enforced rule changed behaviour: telling the Architect to hand off did not make it stop, while budget shares did
 (Coder started 4/14$\to$14/14); telling the Coder to edit did not make it edit, while the edit lock did (multi-file runs
 with source changes 2/7$\to$6/7). The resulting failure profile is healthier: the improved team reaches the code and
 fails on fix quality rather than coordination.
 
-\paragraph{Relation to the hypothesis.} Our proposal expected the single agent to win at low budgets and on
+\paragraph{Relation to the hypothesis} Our proposal expected the single agent to win at low budgets and on
 single-file bugs, and teams to be competitive on multi-file bugs at larger budgets. The baseline team indeed lost to the
-single agent at equal budget, in line with prior work~\cite{kim2025,tran2026}. But once coordination was enforced, the
-team's gain appeared on single-file bugs, where a correct localisation can be turned into a short fix within the
+single agent at equal budget, in line with prior work~\cite{kim2025,tran2026}. But once coordination was enforced, the team's gain at 400k appeared on single-file bugs, where a correct localisation can be turned into a short fix within the
 Coder's share, while multi-file bugs stayed hard for every system.
 
-\paragraph{Verification needs an independent oracle.} The B negative result agrees with the self-verification
+\paragraph{Verification needs an independent oracle} The B negative result agrees with the self-verification
 literature~\cite{selfverify,stechly,solvedcorrectly}: a Tester that uses the same model and only the existing tests
 cannot reliably catch an incomplete fix. A reproduction test written from the issue before the patch is
 seen~\cite{swtbench,agentless} is the natural next step.
 
-\paragraph{Budgets should count dollars.} Equal tokens do not mean equal cost when caching is priced differently.
+\paragraph{Budgets should count dollars} Equal tokens do not mean equal cost when caching is priced differently.
 A cache-aware budget, or one counted in dollars, would make the comparison closer to what a user pays.
 
 \section{Limitations and Future Work}
@@ -442,7 +444,7 @@ them in the prompt, track where each role spends its budget, and do not rely on 
 only the existing tests.
 
 \section{Alignment with the Proposal and Response to TA Feedback}
-\paragraph{TA feedback.} After discussing the proposal with the TA in October, we revised it, and the revised plan
+\paragraph{TA feedback} After discussing the proposal with the TA in October, we revised it, and the revised plan
 shaped the final project:
 \begin{itemize}
 \item \textbf{Narrower scope.} The TA advised us to narrow the project. We limited it to Django bugs from SWE-bench
@@ -464,7 +466,7 @@ a shared token clock from the real traces, a live mode that re-executes a record
 Docker image with the model replaced by its recorded replies (no model calls), and a button that re-scores a recorded
 patch with the official harness. Every number in the viewer is read from the experiment files.
 
-\paragraph{Alignment with the October 26 proposal.} The project keeps the proposal's three research questions, task,
+\paragraph{Alignment with the October 26 proposal} The project keeps the proposal's three research questions, task,
 systems and metrics (Table~\ref{tab:align}). Three changes were driven by the evidence or by the budget. First, the
 proposal planned to fix ``the two largest problems''; the diagnosis found one dominant failure (no handoff), so the
 improvements are budget shares plus two groups (A, B) that target the next failures and can each be ablated. Second,
@@ -498,7 +500,8 @@ step-by-step tutorial; the cloud setup guide (\texttt{docs/gcp\_setup.md}) and t
 (\texttt{docs/test\_runs.md}) cover the rest. Each person's raw results are archived with a SHA-256 checksum in \texttt{runs/} on the main branch. After the
 archives are unpacked (README step 3), the figures and tables in this report are regenerated with:
 
-{\footnotesize\begin{verbatim}
+{\footnotesize\needspace{7\baselineskip}
+\begin{verbatim}
 python -m mabench.merge results/final_zhenjie \
   results/final_luke results/final_haotian \
   --out results/final
@@ -510,7 +513,7 @@ from the merged results, including the process metrics and dollar costs. The dem
 \texttt{python -m mabench.demo}. The test suite has 131 offline tests (119 at \texttt{v3-frozen}) plus a Docker
 integration test.
 
-\paragraph{Team contributions.} \textbf{Haotian Lei:} baseline diagnosis, the three improvements and ablation
+\paragraph{Team contributions} \textbf{Haotian Lei:} baseline diagnosis, the three improvements and ablation
 systems, fairness fixes, merge, diagnosis and analysis tools, cloud setup guide, the demo viewer and live replay, test
 shards 9--10. \textbf{Luke Liang:} the original \textsc{mabench} harness, test shards 4--6 and 8 with the phase-2
 ablations, the first draft of this report and the README. \textbf{Zhenjie Zhu:} review of the frozen code before the
