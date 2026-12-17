@@ -19,7 +19,7 @@
 
 | Work | Finding | Relation to us |
 |---|---|---|
-| Cemri et al., "Why Do Multi-Agent LLM Systems Fail?" (MAST, [arXiv 2503.13657](https://arxiv.org/abs/2503.13657)) | 14 failure modes in 3 categories (specification, inter-agent misalignment, task verification) from 1600+ annotated traces of 7 frameworks; failures stem mostly from organizational design and coordination, not individual agents | Our failures map onto it: the Architect never handing off and the Coder not acting on the handoff are coordination failures; B targets task verification. Their labels are human-annotated; ours are rule-based on objective evidence plus a spot-check |
+| Cemri et al., "Why Do Multi-Agent LLM Systems Fail?" (MAST, [arXiv 2503.13657](https://arxiv.org/abs/2503.13657)) | 14 failure modes in 3 categories (specification, inter-agent misalignment, task verification) from 1600+ annotated traces of 7 frameworks; failures stem mostly from organizational design and coordination, not individual agents | Our failures map onto it: the Architect never handing off and the Coder not acting on the handoff are coordination failures; B targets task verification. Their labels are human-annotated; ours are rule-based on objective evidence |
 
 ## 3b. Why a Tester that checks its own team's patch has a ceiling (relevant to B)
 
