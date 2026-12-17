@@ -433,6 +433,14 @@ Future work: generate a reproduction test from the issue before seeing the patch
 more repositories and models with repeated runs; and implement the proposal's stretch goal, an orchestrator that adds
 specialists on demand.
 
+\section{Conclusion}
+At an equal token budget, our baseline team lost mainly because its Architect never handed off. The improved team, in
+which the framework enforces budget shares, a shared case file, an edit lock and verified tests, resolved 24 of 50 issues
+instead of 17 and used fewer tokens, although the resolved-rate gain is not significant after correction. For engineers
+who build multi-agent systems, our results suggest three rules: enforce handoffs in the framework instead of asking for
+them in the prompt, track where each role spends its budget, and do not rely on a Tester that uses the same model and
+only the existing tests.
+
 \section{Alignment with the Proposal and Response to TA Feedback}
 \paragraph{TA feedback.} After discussing the proposal with the TA in October, we revised it, and the revised plan
 shaped the final project:
