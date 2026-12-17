@@ -57,7 +57,7 @@ These results establish \emph{that} teams lose at equal budget, but not \emph{wh
 budget or whether the losses can be removed by changing the framework rather than the model. This project answers three
 research questions:
 \begin{description}[leftmargin=1.2cm]
-\item[RQ1] \textbf{Diagnose.} Where does a typical Architect$\to$Coder$\to$Tester team lose performance and budget?
+\item[RQ1] \textbf{Diagnose.} Where does a typical Architect$\to$\allowbreak{}Coder$\to$\allowbreak{}Tester team lose performance and budget?
 \item[RQ2] \textbf{Improve.} Which targeted framework changes reduce those losses, and by how much?
 \item[RQ3] \textbf{Compare.} At the same budget, how do a single agent, the baseline team and the improved team
 compare on resolved rate and cost?
@@ -93,7 +93,7 @@ framework-level fixes.
 groups 14 failure modes into specification issues, inter-agent misalignment and task verification. Our observed
 failures map onto it: an Architect that never hands off and a Coder that does not act on the handoff are coordination
 failures, and our improvement B targets verification. MAST labels are human-annotated; ours are computed by fixed rules
-on objective evidence from traces, patches and test reports, with a human spot-check.
+on objective evidence from traces, patches and test reports.
 
 \paragraph{Budget awareness.} Budget trackers improve single-agent SWE-bench performance at similar
 cost~\cite{budgettool}, and recent work asks whether agents can estimate or benefit from knowing their remaining
@@ -202,7 +202,7 @@ issue and budget.
 
 \begin{table}[t]
 \centering\small
-\caption{Development-split milestones (14 issues, 400k tokens unless noted). Each step changed one thing.}
+\caption{Development-split milestones (14 issues, 400k tokens unless noted).}
 \label{tab:dev}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}llcc@{}}
@@ -426,14 +426,29 @@ and eight runs were lost to API rate limits and excluded as planned.
 issues; the \sys{handoff}-only system was not run on the test split, so the contribution of A on single-file issues is
 not isolated.
 \item \textbf{Tester oracle.} The Tester sees only the existing tests, which often pass a wrong fix.
+\item \textbf{Failure labels.} The labels come from fixed rules and were not checked by a human annotator.
 \end{itemize}
 Future work: generate a reproduction test from the issue before seeing the patch; make budgets cache-aware; extend to
 more repositories and models with repeated runs; and implement the proposal's stretch goal, an orchestrator that adds
 specialists on demand.
 
 \section{Alignment with the Proposal and Response to TA Feedback}
-\paragraph{TA feedback.} \todo{Points raised in our proposal discussion with the TA (Oct 16--23) and how each was
-addressed. To be filled in by the team members who attended.}
+\paragraph{TA feedback.} After discussing the proposal with the TA in October, we revised it, and the revised plan
+shaped the final project:
+\begin{itemize}
+\item \textbf{Narrower scope.} The TA advised us to narrow the project. We limited it to Django bugs from SWE-bench
+Verified, split into single-file and multi-file bugs, and tested 25 of each.
+\item \textbf{Diagnose first, then fix.} We changed the structure of the study: build a normal multi-agent team, use its
+logs to find where it wastes budget or fails, fix the largest problems, and then compare the single agent, the original
+team and the improved team. RQ1 to RQ3 follow this order.
+\item \textbf{Structured handoff as one possible fix.} It became one candidate change instead of a separate system, next
+to a shared record of finished work and a limit on repeated fix loops. In the final system these ideas became the case
+file (A) and the escalation after two failed rounds (B). Each change has its own switch, and we ablated A and B.
+\item \textbf{Fair comparison.} All systems, including the single agent, run on LangGraph with the same model, sampling
+settings, tools, step limit and token budget.
+\item \textbf{No tuning on the test set.} The 14 development issues are separate from the 50 test issues, and the code
+was frozen before the test runs.
+\end{itemize}
 For the demo, the course staff advised that a live demo is optional and that an interactive artifact, even a static
 page, is welcome. We therefore built a replay viewer that plays the recorded runs of all three systems side by side on
 a shared token clock from the real traces, a live mode that re-executes a recorded run inside the issue's official
@@ -471,8 +486,9 @@ Stretch: adaptive orchestrator & Not done (future work) \\
 \section{Reproducibility}
 All code, the issue manifest, the experiment log and the analysis plan are in the repository. The README gives a
 step-by-step tutorial; the cloud setup guide (\texttt{docs/gcp\_setup.md}) and the test-split run plan
-(\texttt{docs/test\_runs.md}) cover the rest. Each person's raw results are archived with a SHA-256 checksum on their \texttt{*/runs} branch. The figures and
-tables in this report are regenerated with:
+(\texttt{docs/test\_runs.md}) cover the rest. Each person's raw results are archived with a SHA-256 checksum in \texttt{runs/} on the main branch. After the
+archives are unpacked (README step 3), the figures and tables in this report are regenerated with:
+
 {\footnotesize\begin{verbatim}
 python -m mabench.merge results/final_zhenjie \
   results/final_luke results/final_haotian \
@@ -499,22 +515,26 @@ SWE-bench: Can language models resolve real-world GitHub issues? \emph{ICLR}, 20
 \bibitem{langgraph} LangChain. LangGraph: a library for building stateful, multi-actor applications with LLMs.
 \url{https://github.com/langchain-ai/langgraph}.
 \bibitem{gemini} Google. Gemini models on Vertex AI. \url{https://cloud.google.com/vertex-ai}.
-\bibitem{kim2025} Kim et al. Towards a science of scaling agent systems. arXiv:2512.08296, 2025.
-\bibitem{tran2026} Tran and Kiela. Single-agent LLMs outperform multi-agent systems on multi-hop reasoning under equal
+\bibitem{kim2025} Y.~Kim et al. Towards a science of scaling agent systems. arXiv:2512.08296, 2025.
+\bibitem{tran2026} D.~Tran, D.~Kiela. Single-agent LLMs outperform multi-agent systems on multi-hop reasoning under equal
 thinking token budgets. arXiv:2604.02460, 2026.
 \bibitem{mast} M.~Cemri et al. Why do multi-agent LLM systems fail? arXiv:2503.13657, 2025.
-\bibitem{equalcost} At equal inference cost, multi-agent structure does not beat a single frozen agent.
+\bibitem{equalcost} D.~Dylan et al. At equal inference cost, multi-agent structure does not beat a single frozen agent.
 arXiv:2609.04217, 2026.
-\bibitem{pace} More agents, more samples, or more thinking? (PACE). arXiv:2611.17610, 2026.
-\bibitem{marce} Multi-agent reasoning improves compute efficiency. arXiv:2605.01566, 2026.
-\bibitem{evomas} EvoMAS. arXiv:2602.06511, 2026.
-\bibitem{budgettool} Budget-aware tool use enables effective agent scaling. arXiv:2511.17006, 2025.
-\bibitem{bagen} BAGEN. arXiv:2606.00198, 2026.
-\bibitem{needbudget} Does your agent need to know its budget? arXiv:2611.21614, 2026.
-\bibitem{solvedcorrectly} Y.~Wang, M.~Pradel, Z.~Liu. Are ``solved issues'' in SWE-bench really solved correctly?
+\bibitem{pace} S.~M. Sajjadi Mohammadabadi. PACE: More agents, more samples, or more thinking? Untangling coordination,
+ensembling, and test-time compute in multi-agent LLMs. arXiv:2611.17610, 2026.
+\bibitem{marce} F.~V. Wunderlich, L.~B. Kaesberg, J.~P. Wahle, T.~Ruas, B.~Gipp. Multi-agent reasoning improves compute
+efficiency: Pareto-optimal test-time scaling. arXiv:2605.01566, 2026.
+\bibitem{evomas} Y.~Hu et al. EvoMAS: Evolutionary generation of multi-agent systems. arXiv:2602.06511, 2026.
+\bibitem{budgettool} T.~Liu et al. Budget-aware tool use enables effective agent scaling. arXiv:2511.17006, 2025.
+\bibitem{bagen} Y.~Lin et al. BAGEN: Are LLM agents budget-aware? arXiv:2606.00198, 2026.
+\bibitem{needbudget} I.~Nabi et al. Does your agent need to know its budget? A placebo-controlled experiment on LLM coding
+agents. arXiv:2611.21614, 2026.
+\bibitem{solvedcorrectly} Y.~Wang, M.~Pradel, Z.~Liu. Are ``solved issues'' in SWE-bench really solved correctly? An empirical study.
 \emph{ICSE}, 2026. arXiv:2503.15223.
-\bibitem{swebenchplus} SWE-Bench+: Enhanced coding benchmark for LLMs. arXiv:2410.06992, 2024.
-\bibitem{selfverify} Self-verification of generated code by ChatGPT. arXiv:2405.12641, 2024.
+\bibitem{swebenchplus} R.~Aleithan et al. SWE-Bench+: Enhanced coding benchmark for LLMs. arXiv:2410.06992, 2024.
+\bibitem{selfverify} X.~Yu et al. Fight fire with fire: How much can we trust ChatGPT on source code-related tasks?
+arXiv:2405.12641, 2024.
 \bibitem{stechly} K.~Stechly, K.~Valmeekam, S.~Kambhampati. On the self-verification limitations of large language
 models on reasoning and planning tasks. \emph{ICLR}, 2025. arXiv:2402.08115.
 \bibitem{swtbench} N.~M\"undler et al. SWT-Bench: Testing and validating real-world bug-fixes with code agents.

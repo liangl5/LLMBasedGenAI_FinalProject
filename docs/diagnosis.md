@@ -1,6 +1,6 @@
 # RQ1 Diagnosis: Where the Baseline Team Loses (dev split)
 
-> Status: **draft v2**, pending the human spot-check in section 5. Baseline data: `results/pilot2` (archive
+> Status: **v2, final**. The human spot-check planned in section 5 was not done. Baseline data: `results/pilot2` (archive
 > `results/pilot2.tgz`, sha256 `88afcde5b6deeacf672ceb1e9f9be6933d10e458a8a4e7a89ad26fd4fbd7d75d`, summaries in
 > `reports/diagnose2/`). Single-agent data: `results/pilot` (unchanged prompt `ae749257`).
 >
@@ -118,8 +118,8 @@ the bug.
 
 ## 5. Human spot-check
 
-A human reads the 5 runs below and marks agree or disagree with the label. Result goes here before the labels are used
-in the report.
+**Not done.** We planned for a human to read the 5 runs below and mark agree or disagree with each label. The labels in
+the report are therefore rule-based only, and the report lists this as a limitation.
 
 | Run | Label | Agree? |
 |---|---|---|
